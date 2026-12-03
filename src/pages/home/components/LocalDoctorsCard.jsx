@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { icons } from "../../../components/Icons";
 import ClinicInitialAvatar from "../../../components/ClinicInitialAvatar";
+import { clinicPath } from "../../../seo/clinicSlug";
 
 /**
  * LocalDoctorsCard Component
@@ -30,7 +31,7 @@ const LocalDoctorsCard = ({ clinic }) => {
 	const displayReview = featuredReview || review;
 
 	// Construct clinic URL
-	const clinicUrl = `/clinic/${clinicId}`;
+	const clinicUrl = clinicPath(clinicId, clinicName);
 
 	// Format location display
 	const locationDisplay = [city, state].filter(Boolean).join(", ");

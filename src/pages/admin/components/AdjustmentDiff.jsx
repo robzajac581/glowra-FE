@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { clinicPath } from '../../../seo/clinicSlug';
 
 /**
  * Helper to flatten grouped procedures from clinic API format to a flat array
@@ -170,7 +171,10 @@ const AdjustmentDiff = ({ draft, existingClinic }) => {
           Updating existing clinic #{existingClinic.ClinicID || existingClinic.id}
         </p>
         <a
-          href={`/clinic/${existingClinic.ClinicID || existingClinic.id}`}
+          href={clinicPath(
+            existingClinic.ClinicID || existingClinic.id,
+            existingClinic.ClinicName || existingClinic.clinicName
+          )}
           target="_blank"
           rel="noopener noreferrer"
           className="text-sm text-primary hover:underline mt-1 inline-block"

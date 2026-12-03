@@ -19,6 +19,7 @@ const escapeHtml = (value = "") =>
 
 // Title, description and JSON-LD are shared with the client page (GLO-99).
 const { clinicSeo, safeJson } = require("../../src/seo/clinicSeo");
+const { clinicPath } = require("../../src/seo/clinicSlug");
 
 const isNonEmpty = (value) => typeof value === "string" && value.trim() !== "";
 
@@ -138,6 +139,13 @@ const renderClinic = (clinic, siteUrl) => ({
 });
 
 /**
+ * Build-output path segment for a clinic, e.g. "clinic/glow-med-spa-42"
+ * (GLO-101). Only call with a clinic that passed isValidClinic, so the
+ * segment is always [a-z0-9-] and safe as a directory name.
+ */
+const clinicOutputPath = (clinic) => clinicPath(clinic.clinicId, clinic.clinicName).replace(/^\//, "");
+
+/**
  * Fill the CRA build/index.html template, the same way prerender-blog.js does.
  * Throws (rather than exiting) so the caller decides what a failure means.
  */
@@ -158,4 +166,5 @@ module.exports = {
 	isValidClinic,
 	renderClinic,
 	fillTemplate,
+	clinicOutputPath,
 };

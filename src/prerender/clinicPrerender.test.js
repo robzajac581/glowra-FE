@@ -3,6 +3,7 @@ const {
 	isValidClinic,
 	renderClinic,
 	fillTemplate,
+	clinicOutputPath,
 } = require("../../scripts/lib/clinic-prerender");
 
 const SITE = "https://www.glowra.com";
@@ -53,7 +54,7 @@ describe("clinic prerender", () => {
 
 	it("writes a canonical URL, description and JSON-LD that cannot break out of the script tag", () => {
 		const { head } = renderClinic(clinic({ clinicName: "</script><b>x" }), SITE);
-		expect(head).toContain('<link data-rh="true" rel="canonical" href="https://www.glowra.com/clinic/42"/>');
+		expect(head).toContain('<link data-rh="true" rel="canonical" href="https://www.glowra.com/clinic/script-b-x-42"/>');
 		expect(head).not.toContain("</script><b>");
 		const json = head.match(/<script[^>]*>(.*?)<\/script>/)[1];
 		const schema = JSON.parse(json);
@@ -81,6 +82,14 @@ describe("clinic prerender", () => {
 		expect(isValidClinic(clinic({ clinicId: "../etc" }))).toBe(false);
 		expect(isValidClinic(clinic({ clinicName: "" }))).toBe(false);
 		expect(isValidClinic(clinic({ procedures: null }))).toBe(false);
+	});
+
+	it("writes each clinic under its slug URL, matching the canonical (GLO-101)", () => {
+		expect(clinicOutputPath(clinic())).toBe("clinic/glow-and-co-med-spa-42");
+		const { head } = renderClinic(clinic(), SITE);
+		expect(head).toContain('rel="canonical" href="https://www.glowra.com/clinic/glow-and-co-med-spa-42"');
+		// A name with no usable characters falls back to the bare id.
+		expect(clinicOutputPath(clinic({ clinicName: "😀" }))).toBe("clinic/42");
 	});
 
 	it("fills the CRA template, replacing default head tags", () => {
