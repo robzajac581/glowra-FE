@@ -17,6 +17,7 @@
 import clinicSlug from "./src/seo/clinicSlug.js";
 
 export const config = {
+	runtime: "nodejs",
 	matcher: ["/clinic/:id(\\d+)", "/clinic/:id(\\d+)/"],
 };
 
@@ -27,12 +28,17 @@ const RETRY_AFTER_FAILURE_MS = 60 * 1000;
 let redirectMap = null;
 let lastFailureAt = 0;
 
-const loadRedirectMap = async (origin) => {
+// The visitor's cookie is passed on only so the map can be read on preview
+// deployments behind Vercel Authentication (a same-origin request either way).
+// Production has no protection and needs no cookie.
+const loadRedirectMap = async (origin, cookie) => {
 	if (redirectMap) return redirectMap;
 	if (Date.now() - lastFailureAt < RETRY_AFTER_FAILURE_MS) return null;
 	try {
+		const headers = { Accept: "application/json" };
+		if (cookie) headers.Cookie = cookie;
 		const response = await fetch(new URL(MAP_PATH, origin), {
-			headers: { Accept: "application/json" },
+			headers,
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -49,7 +55,7 @@ const loadRedirectMap = async (origin) => {
 
 export default async function middleware(request) {
 	const url = new URL(request.url);
-	const map = await loadRedirectMap(url.origin);
+	const map = await loadRedirectMap(url.origin, request.headers.get("cookie"));
 	const target = clinicSlug.numericClinicRedirect(url.pathname, map);
 	// Returning nothing lets the request continue to the static files / SPA.
 	if (!target) return undefined;
