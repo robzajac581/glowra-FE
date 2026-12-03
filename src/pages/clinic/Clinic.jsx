@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import Layout from "../../components/Layout";
@@ -14,6 +14,8 @@ import { useClinicData } from "../../hooks/useClinicData";
 import useScreen from "../../hooks/useScreen";
 import API_BASE_URL from "../../config/api";
 import { captureEvent } from "../../config/analytics";
+import { SITE_URL } from "../../config/site";
+import { clinicSeo, normalizeClinicFromApi, safeJson } from "../../seo/clinicSeo";
 
 const Clinic = () => {
 	const { id: clinicId } = useParams();
@@ -27,6 +29,12 @@ const Clinic = () => {
 	const [photos, setPhotos] = useState([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
+
+	// Same title, description and JSON-LD as the prerendered HTML (GLO-99).
+	const seo = useMemo(
+		() => (clinicInfo ? clinicSeo(normalizeClinicFromApi(clinicInfo, procedures), SITE_URL) : null),
+		[clinicInfo, procedures]
+	);
 
 	const screenWidth = useScreen();
 	const isMobileBreakpoint = screenWidth < 1024; // lg breakpoint in Tailwind is 1024px
@@ -150,6 +158,20 @@ const Clinic = () => {
 
 	return (
 		<Layout>
+			{seo && (
+				<Helmet>
+					<title>{seo.title}</title>
+					<meta name="description" content={seo.description} />
+					<link rel="canonical" href={seo.url} />
+					<meta property="og:type" content="website" />
+					<meta property="og:title" content={seo.title} />
+					<meta property="og:description" content={seo.description} />
+					<meta property="og:url" content={seo.url} />
+					<meta property="og:site_name" content="Glowra" />
+					<meta name="twitter:card" content="summary" />
+					<script type="application/ld+json">{safeJson(seo.schema)}</script>
+				</Helmet>
+			)}
 			<section 
 				className="py-10"
 				style={{

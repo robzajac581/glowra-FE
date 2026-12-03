@@ -10,8 +10,8 @@
  *
  * Data: ONE read-only request to GET {REACT_APP_API_URL}/api/clinics/indexable.
  * That endpoint is DB only (no Google calls). This script never fetches photo
- * URLs: they go into the JSON-LD as text only, because each proxied photo can
- * be a paid Google call.
+ * URLs, and JSON-LD never names a URL on the photo proxy, because each proxied
+ * photo can be a paid Google call (see src/seo/clinicSeo.js, GLO-99).
  *
  * Unlike the blog prerender, a failure here does NOT fail the build: if the
  * API is down, slow (Render cold start), or doesn't have the endpoint yet,
