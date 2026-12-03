@@ -59,7 +59,10 @@ describe("clinic prerender", () => {
 		const schema = JSON.parse(json);
 		expect(schema.address.postalCode).toBe("33139");
 		expect(schema.makesOffer).toHaveLength(3);
-		expect(schema.aggregateRating.ratingValue).toBe(4.7);
+		// GLO-99: Google's rating is not republished as structured data.
+		expect(schema.aggregateRating).toBeUndefined();
+		// The fixture's photo is on the paid proxy, so no image at all.
+		expect(schema.image).toBeUndefined();
 	});
 
 	it("references the photo only in JSON-LD, never as an <img> the browser or build would load", () => {

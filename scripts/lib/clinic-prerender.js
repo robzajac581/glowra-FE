@@ -17,8 +17,8 @@ const escapeHtml = (value = "") =>
 		.replace(/>/g, "&gt;")
 		.replace(/"/g, "&quot;");
 
-// JSON inside <script> must not be able to close the tag.
-const safeJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
+// Title, description and JSON-LD are shared with the client page (GLO-99).
+const { clinicSeo, safeJson } = require("../../src/seo/clinicSeo");
 
 const isNonEmpty = (value) => typeof value === "string" && value.trim() !== "";
 
@@ -63,77 +63,8 @@ const groupByCategory = (procedures) => {
 	return groups;
 };
 
-const clinicTitle = (clinic) => {
-	const place = [clinic.city, clinic.state].filter(isNonEmpty).join(", ");
-	return place
-		? `${clinic.clinicName} in ${place}: Prices & Reviews | Glowra`
-		: `${clinic.clinicName}: Prices & Reviews | Glowra`;
-};
-
-const clinicDescription = (clinic) => {
-	const place = [clinic.city, clinic.state].filter(isNonEmpty).join(", ");
-	const names = clinic.procedures
-		.filter((p) => p && isNonEmpty(p.procedureName))
-		.slice(0, 3)
-		.map((p) => p.procedureName.trim());
-	const rating =
-		typeof clinic.rating === "number" && clinic.rating > 0
-			? ` Rated ${clinic.rating.toFixed(1)} on Google from ${clinic.reviewCount || 0} reviews.`
-			: "";
-	return (
-		`Compare prices for ${clinic.procedures.length} procedures at ${clinic.clinicName}` +
-		(place ? ` in ${place}` : "") +
-		(names.length ? `, including ${names.join(", ")}.` : ".") +
-		rating
-	);
-};
-
-const clinicSchema = (clinic, url) => {
-	const schema = {
-		"@context": "https://schema.org",
-		"@type": "MedicalBusiness",
-		name: clinic.clinicName,
-		url,
-	};
-	if (isNonEmpty(clinic.address) || isNonEmpty(clinic.city)) {
-		schema.address = {
-			"@type": "PostalAddress",
-			...(isNonEmpty(clinic.address) && { streetAddress: clinic.address }),
-			...(isNonEmpty(clinic.city) && { addressLocality: clinic.city }),
-			...(isNonEmpty(clinic.state) && { addressRegion: clinic.state }),
-			...(isNonEmpty(clinic.zipCode) && { postalCode: clinic.zipCode }),
-			addressCountry: "US",
-		};
-	}
-	if (isNonEmpty(clinic.phone)) schema.telephone = clinic.phone;
-	// Referenced, never fetched by the build. It is a URL on the API's photo proxy.
-	if (isNonEmpty(clinic.photoUrl)) schema.image = clinic.photoUrl;
-	if (typeof clinic.latitude === "number" && typeof clinic.longitude === "number") {
-		schema.geo = { "@type": "GeoCoordinates", latitude: clinic.latitude, longitude: clinic.longitude };
-	}
-	if (typeof clinic.rating === "number" && clinic.rating > 0 && clinic.reviewCount > 0) {
-		schema.aggregateRating = {
-			"@type": "AggregateRating",
-			ratingValue: clinic.rating,
-			reviewCount: clinic.reviewCount,
-		};
-	}
-	const priced = clinic.procedures.filter((p) => p && isNonEmpty(p.procedureName) && Number(p.price) > 0);
-	if (priced.length) {
-		schema.makesOffer = priced.map((p) => ({
-			"@type": "Offer",
-			itemOffered: { "@type": "Service", name: p.procedureName },
-			price: Number(p.price),
-			priceCurrency: "USD",
-		}));
-	}
-	return schema;
-};
-
 const headTags = (clinic, siteUrl) => {
-	const url = `${siteUrl}/clinic/${clinic.clinicId}`;
-	const title = clinicTitle(clinic);
-	const description = clinicDescription(clinic);
+	const { url, title, description, schema } = clinicSeo(clinic, siteUrl);
 	return [
 		`<title>${escapeHtml(title)}</title>`,
 		`<meta data-rh="true" name="description" content="${escapeHtml(description)}"/>`,
@@ -144,7 +75,7 @@ const headTags = (clinic, siteUrl) => {
 		`<meta data-rh="true" property="og:url" content="${escapeHtml(url)}"/>`,
 		`<meta data-rh="true" property="og:site_name" content="Glowra"/>`,
 		`<meta data-rh="true" name="twitter:card" content="summary"/>`,
-		`<script data-rh="true" type="application/ld+json">${safeJson(clinicSchema(clinic, url))}</script>`,
+		`<script data-rh="true" type="application/ld+json">${safeJson(schema)}</script>`,
 	].join("");
 };
 
