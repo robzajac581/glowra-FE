@@ -1,6 +1,6 @@
 import React from "react";
 import { render, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import Clinic from "./Clinic";
 
@@ -52,16 +52,53 @@ afterEach(() => {
 	delete global.fetch;
 });
 
-it("writes the clinic's title, description, canonical and JSON-LD into the head", async () => {
+const CurrentPath = () => {
+	const location = useLocation();
+	return <div data-testid="path">{`${location.pathname}${location.search}${location.hash}`}</div>;
+};
+
+const renderAt = (path) =>
 	render(
 		<HelmetProvider>
-			<MemoryRouter initialEntries={["/clinic/42"]}>
+			<MemoryRouter initialEntries={[path]}>
 				<Routes>
-					<Route path="/clinic/:id" element={<Clinic />} />
+					<Route
+						path="/clinic/:id"
+						element={
+							<>
+								<Clinic />
+								<CurrentPath />
+							</>
+						}
+					/>
 				</Routes>
 			</MemoryRouter>
 		</HelmetProvider>
 	);
+
+const clinicInfoCalls = () => global.fetch.mock.calls.filter(([url]) => /\/api\/clinics\/42$/.test(url));
+
+it("redirects a numeric URL to the slug URL, keeping query and hash (GLO-101)", async () => {
+	const { getByTestId } = renderAt("/clinic/42?ref=x#reviews");
+	await waitFor(() => expect(getByTestId("path").textContent).toBe("/clinic/glow-med-spa-42?ref=x#reviews"));
+	// The id did not change, so the data is not fetched twice.
+	expect(clinicInfoCalls()).toHaveLength(1);
+});
+
+it("redirects an old slug to the current one by trailing id", async () => {
+	const { getByTestId } = renderAt("/clinic/old-name-42");
+	await waitFor(() => expect(getByTestId("path").textContent).toBe("/clinic/glow-med-spa-42"));
+	expect(clinicInfoCalls()).toHaveLength(1);
+});
+
+it("does not fetch anything for a clinic URL without an id", async () => {
+	const { getByRole } = renderAt("/clinic/no-id-here");
+	await waitFor(() => expect(getByRole("alert").textContent).toContain("Clinic not found"));
+	expect(global.fetch).not.toHaveBeenCalled();
+});
+
+it("writes the clinic's title, description, canonical and JSON-LD into the head", async () => {
+	renderAt("/clinic/glow-med-spa-42");
 
 	await waitFor(() =>
 		expect(document.title).toBe("Glow Med Spa – Miami, FL | Prices for Botox, HydraFacial | Glowra")
@@ -70,7 +107,7 @@ it("writes the clinic's title, description, canonical and JSON-LD into the head"
 		/^Compare prices for 2 procedures at Glow Med Spa in Miami, FL/
 	);
 	expect(document.head.querySelector('link[rel="canonical"]').getAttribute("href")).toBe(
-		"https://www.glowra.com/clinic/42"
+		"https://www.glowra.com/clinic/glow-med-spa-42"
 	);
 
 	const schema = JSON.parse(document.head.querySelector('script[type="application/ld+json"]').textContent);

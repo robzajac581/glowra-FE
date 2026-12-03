@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { procedure } from "./Icons";
 import { normalizeDoctorName } from "../utils/doctorNameUtils";
 import { formatClinicLocationDisplay } from "../utils/addressUtils";
+import { clinicPath } from "../seo/clinicSlug";
 
 const ProcedureCard = ({ item, search }) => {
 	const locationDisplay = formatClinicLocationDisplay({ city: item.City, state: item.State });
@@ -29,7 +30,7 @@ const ProcedureCard = ({ item, search }) => {
 	return (
 		<div className="procedure-card group h-full flex flex-col">
 			<Link 
-				to={`/clinic/${item.clinicId}`} 
+				to={clinicPath(item.clinicId, item.clinicName)} 
 				className="absolute z-[1] inset-0" 
 			/>
 			<div className="procedure-card-top flex-shrink-0">
@@ -102,7 +103,7 @@ const ProcedureCard = ({ item, search }) => {
 						) : ( */}
 							<Link 
 								className="btn" 
-								to={`/clinic/${item.clinicId}`}
+								to={clinicPath(item.clinicId, item.clinicName)}
 							>
 								View Details {procedure.arrowLink}
 							</Link>

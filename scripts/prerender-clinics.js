@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Writes static HTML for /clinic/:id into build/ for every clinic that meets
- * the complete-data bar, so crawlers that don't run JavaScript (GPTBot,
+ * Writes static HTML for /clinic/{slug}-{id} into build/ for every clinic
+ * that meets the complete-data bar, so crawlers that don't run JavaScript (GPTBot,
  * ClaudeBot, PerplexityBot) see the clinic's name, address, procedures and
  * prices (GLO-98).
  *
@@ -12,6 +12,11 @@
  * That endpoint is DB only (no Google calls). This script never fetches photo
  * URLs, and JSON-LD never names a URL on the photo proxy, because each proxied
  * photo can be a paid Google call (see src/seo/clinicSeo.js, GLO-99).
+ *
+ * It also writes build/clinic-redirects.json ({ [clinicId]: "/clinic/slug-id" })
+ * for the same clinics. middleware.js reads it to answer the old numeric
+ * /clinic/:id URLs with a 301 (GLO-101). Clinics not in the file fall through
+ * to the SPA, which redirects client-side.
  *
  * Unlike the blog prerender, a failure here does NOT fail the build: if the
  * API is down, slow (Render cold start), or doesn't have the endpoint yet,
@@ -24,11 +29,12 @@ const path = require("path");
 process.env.NODE_ENV = process.env.NODE_ENV || "production";
 require("./load-env.js");
 
-const { isValidClinic, renderClinic, fillTemplate } = require("./lib/clinic-prerender");
+const { isValidClinic, renderClinic, fillTemplate, clinicOutputPath } = require("./lib/clinic-prerender");
 
 const ROOT = path.join(__dirname, "..");
 const BUILD_DIR = path.join(ROOT, "build");
 const TEMPLATE_PATH = path.join(BUILD_DIR, "index.html");
+const REDIRECTS_PATH = path.join(BUILD_DIR, "clinic-redirects.json");
 const SITE_URL = (process.env.REACT_APP_SITE_URL || "https://www.glowra.com").trim().replace(/\/+$/, "");
 const API_BASE_URL = (process.env.REACT_APP_API_URL || "http://localhost:3001").trim().replace(/\/+$/, "");
 const ENDPOINT = `${API_BASE_URL}/api/clinics/indexable`;
@@ -36,7 +42,9 @@ const ENDPOINT = `${API_BASE_URL}/api/clinics/indexable`;
 const TIMEOUT_MS = Number(process.env.PRERENDER_CLINICS_TIMEOUT_MS) || 90000;
 
 const skip = (reason) => {
-	console.warn(`WARNING: clinic prerender skipped: ${reason}. /clinic/:id stays client-rendered.`);
+	console.warn(
+		`WARNING: clinic prerender skipped: ${reason}. Clinic pages stay client-rendered and /clinic/:id redirects client-side.`
+	);
 	process.exit(0);
 };
 
@@ -68,6 +76,7 @@ const run = async () => {
 	const template = fs.readFileSync(TEMPLATE_PATH, "utf8");
 	const clinics = await fetchClinics();
 
+	const redirects = {};
 	let written = 0;
 	let invalid = 0;
 	for (const clinic of clinics) {
@@ -82,12 +91,16 @@ const run = async () => {
 			// A template problem affects every page; stop rather than half-write.
 			skip(`template error: ${error.message}`);
 		}
-		// clinicId is a validated positive integer, so this path is safe.
-		const outDir = path.join(BUILD_DIR, "clinic", String(clinic.clinicId));
+		// clinicId is a validated positive integer and the slug is [a-z0-9-],
+		// so this path is safe.
+		const outPath = clinicOutputPath(clinic);
+		const outDir = path.join(BUILD_DIR, outPath);
 		fs.mkdirSync(outDir, { recursive: true });
 		fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
+		redirects[clinic.clinicId] = `/${outPath}`;
 		written += 1;
 	}
+	fs.writeFileSync(REDIRECTS_PATH, JSON.stringify(redirects), "utf8");
 
 	if (invalid) console.warn(`WARNING: clinic prerender skipped ${invalid} malformed clinic record(s)`);
 	console.log(`Prerendered ${written} clinic page(s) from ${ENDPOINT}`);

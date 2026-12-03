@@ -4,6 +4,7 @@ import { procedure } from "../../../components/Icons";
 import { formatClinicLocationDisplay } from "../../../utils/addressUtils";
 import { formatClinicPriceEstimate } from "../../../utils/clinicPriceDisplay";
 import { formatProcedureDisplayName } from "../../../utils/procedureDisplayName";
+import { clinicPath } from "../../../seo/clinicSlug";
 
 /**
  * Clinic Card component for search results
@@ -33,7 +34,7 @@ const SearchResultCard = ({ clinic, searchQuery }) => {
 	const locationDisplay = formatClinicLocationDisplay({ city: clinic.city, state: clinic.state });
 
 	// Base clinic URL
-	const clinicUrl = `/clinic/${clinic.clinicId}`;
+	const clinicUrl = clinicPath(clinic.clinicId, clinic.clinicName);
 	
 	// Check if clinic has valid rating
 	const hasRating = clinic.rating && clinic.rating > 0;

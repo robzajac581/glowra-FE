@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, useLocation } from "react-router-dom";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import Layout from "../../components/Layout";
 import About from "./components/About";
@@ -16,10 +16,16 @@ import API_BASE_URL from "../../config/api";
 import { captureEvent } from "../../config/analytics";
 import { SITE_URL } from "../../config/site";
 import { clinicSeo, normalizeClinicFromApi, safeJson } from "../../seo/clinicSeo";
+import { clinicPath, parseClinicId } from "../../seo/clinicSlug";
 
 const Clinic = () => {
-	const { id: clinicId } = useParams();
+	// The route param is "{slug}-{id}" or a bare id (GLO-101). Only the id is
+	// used for lookups, so old or renamed slugs still load the clinic.
+	const { id: clinicParam } = useParams();
+	const parsedClinicId = parseClinicId(clinicParam);
+	const clinicId = parsedClinicId === null ? null : String(parsedClinicId);
 	const location = useLocation();
+	const navigate = useNavigate();
 	const [selectedData, setSelectedData] = useState([]);
 	const [clinicInfo, setClinicInfo] = useState(null);
 	const [providers, setProviders] = useState([]);
@@ -35,6 +41,16 @@ const Clinic = () => {
 		() => (clinicInfo ? clinicSeo(normalizeClinicFromApi(clinicInfo, procedures), SITE_URL) : null),
 		[clinicInfo, procedures]
 	);
+
+	// Client-side fallback for the 301 in middleware.js: a numeric, old or
+	// wrong slug URL is replaced with the current slug URL, keeping ?query and
+	// #hash. Same path as the canonical tag.
+	useEffect(() => {
+		if (!clinicInfo || !clinicInfo.clinicName) return;
+		const canonicalPath = clinicPath(clinicInfo.clinicId || clinicId, clinicInfo.clinicName);
+		if (!canonicalPath.startsWith("/clinic/") || location.pathname === canonicalPath) return;
+		navigate(`${canonicalPath}${location.search}${location.hash}`, { replace: true });
+	}, [clinicInfo, clinicId, location.pathname, location.search, location.hash, navigate]);
 
 	const screenWidth = useScreen();
 	const isMobileBreakpoint = screenWidth < 1024; // lg breakpoint in Tailwind is 1024px
@@ -121,6 +137,9 @@ const Clinic = () => {
 
 		if (clinicId) {
 			fetchClinicData();
+		} else {
+			setError('Clinic not found.');
+			setLoading(false);
 		}
 	}, [clinicId]);
 

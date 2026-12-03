@@ -28,6 +28,8 @@
  *     can be a paid Google Places call. Only directly servable URLs are used.
  */
 
+const { clinicPath } = require("./clinicSlug");
+
 const isNonEmpty = (value) => typeof value === "string" && value.trim() !== "";
 
 const isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
@@ -184,7 +186,8 @@ const clinicSchema = (clinic, url) => {
  * @returns {{ url: string, title: string, description: string, schema: object }}
  */
 const clinicSeo = (clinic, siteUrl) => {
-	const url = `${String(siteUrl).replace(/\/+$/, "")}/clinic/${clinic.clinicId}`;
+	// Slug URL (GLO-101); the numeric /clinic/:id 301s here.
+	const url = `${String(siteUrl).replace(/\/+$/, "")}${clinicPath(clinic.clinicId, clinic.clinicName)}`;
 	return {
 		url,
 		title: clinicTitle(clinic),

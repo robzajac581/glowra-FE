@@ -90,7 +90,7 @@ describe("clinic SEO (GLO-99)", () => {
 
 	it("produces JSON-LD that passes the local rich-results check", () => {
 		const { url, schema } = clinicSeo(clinic(), SITE);
-		expect(url).toBe("https://www.glowra.com/clinic/42");
+		expect(url).toBe("https://www.glowra.com/clinic/glow-med-spa-42");
 		expect(validateLocalBusiness(schema)).toEqual([]);
 		expect(schema.geo).toEqual({ "@type": "GeoCoordinates", latitude: 25.790654, longitude: -80.130045 });
 		expect(schema.telephone).toBe("305-555-0100");
