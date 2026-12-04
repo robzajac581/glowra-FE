@@ -4,6 +4,7 @@ import { useLocation, useParams } from "react-router-dom";
 import { captureEvent } from "../../../config/analytics";
 import { clinicIcons } from "../../../components/Icons";
 import ProcedurePriceStack from "../../../components/ProcedurePriceStack";
+import ProcedureInfo from "../../../components/ProcedureInfo";
 import { formatProcedureDisplayName, getProcedureDisplayName } from "../../../utils/procedureDisplayName";
 
 const ClinicProcedures = ({ procedures, selectedData, setSelectedData }) => {
@@ -284,11 +285,17 @@ const ClinicProcedureTable = ({
 											}`}
 										>
 											<td className="procedure-name-cell py-2">
-												<div 
-													className="procedure-name-text font-normal text-sm normal-case" 
-													title={getProcedureDisplayName(item)}
-												>
-													{getProcedureDisplayName(item)}
+												<div className="flex items-start gap-0.5">
+													<div 
+														className="procedure-name-text min-w-0 font-normal text-sm normal-case" 
+														title={getProcedureDisplayName(item)}
+													>
+														{getProcedureDisplayName(item)}
+													</div>
+													<ProcedureInfo
+														name={item.name || item.procedureName}
+														className="mt-[3px]"
+													/>
 												</div>
 											</td>
 											<td className="price-cell py-2">
