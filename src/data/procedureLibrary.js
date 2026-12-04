@@ -240,8 +240,8 @@ export const PROCEDURE_LIBRARY = [
 		label: "Under-eye filler",
 		group: "filler",
 		supersedes: ["group:filler"],
-		match: [/\btear trough\b/, /\bunder ?eye\b/],
-		exclude: [/\bpr[pf]\b/],
+		match: [/\btear trough\b/, /\bunder ?eye\b.*\bfillers?\b/, /\bfillers?\b.*\bunder ?eye\b/],
+		exclude: [/\bpr[pf]\b/, /\bbags?\b/, /\bremoval\b/, /\bsurgery\b/, /\bbleph/],
 		description:
 			"Under-eye filler places a small amount of hyaluronic acid filler in the hollow under the eye, called the tear trough, to soften shadows.",
 	},
@@ -249,7 +249,7 @@ export const PROCEDURE_LIBRARY = [
 		id: "non-surgical-rhinoplasty",
 		label: "Non-surgical rhinoplasty",
 		supersedes: ["group:filler", "rhinoplasty"],
-		match: [/\bnon ?surgical rhinoplasty\b/, /\bliquid rhinoplasty\b/],
+		match: [/\b(non ?surgical|liquid) (rhinoplasty|nose job)\b/, /\bnose job\b.*\bfiller\b/],
 		description:
 			"A non-surgical rhinoplasty uses filler injections to adjust the shape of the nose, for example to smooth a bump. It does not make the nose smaller.",
 	},
@@ -287,21 +287,33 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "mesotherapy",
 		label: "Mesotherapy",
-		match: [/\bmesotherapy\b/],
+		match: [/\bmesotherapy\b/, /\blipo ?dissolve\b/],
 		description:
 			"Mesotherapy is a series of small injections of vitamins, enzymes or other ingredients into the middle layer of the skin.",
 	},
 	{
 		id: "vitamin-injection",
 		label: "Vitamin injection",
-		match: [/\bb ?12\b/, /\bvitamin\b.*\b(injection|shot)\b/, /\blipo ?b\b/],
+		match: [
+			/\bb ?12\b/,
+			/\bvitamin\b.*\b(injection|shot)\b/,
+			/\blipo ?(b|c|mino)\b/,
+			/\blipo\b.*\b(injections?|shots?)\b/,
+		],
 		description:
 			"A quick injection of vitamin B12 or a blend of vitamins, usually into the arm muscle.",
 	},
 	{
 		id: "iv-therapy",
 		label: "IV therapy",
-		match: [/\biv\b/, /\bmyers\b/, /\bdrip\b/],
+		match: [
+			/^iv\b/,
+			/\biv$/,
+			/\biv (therapy|hydration|drips?|infusions?|vitamins?|nutritional|wellness)\b/,
+			/\bmyers?( s)? cocktail\b/,
+			/\bdrips?$/,
+		],
+		exclude: [/\b(stage|grade|type|class|phase|level) iv\b/],
 		description:
 			"IV therapy delivers fluids, vitamins and minerals directly into a vein through a small drip, usually over 30 to 60 minutes.",
 	},
@@ -407,6 +419,7 @@ export const PROCEDURE_LIBRARY = [
 			/\b(forever \w+|hero|laser|photo)\b.*\bbbl\b/,
 			/\bphotorejuvenation\b/,
 		],
+		exclude: [/\bbrazilian\b/, /\bbutt(ock)?s?\b/, /\bfat\b/, /\blipo/],
 		description:
 			"IPL (intense pulsed light), also called a photofacial or BroadBand Light (BBL), uses bright light to target sun spots, redness and uneven skin tone.",
 	},
@@ -463,6 +476,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "rf-assisted-lipo",
+		surgical: true,
 		label: "BodyTite / FaceTite",
 		supersedes: ["liposuction"],
 		match: [/\bbodytite\b/, /\bfacetite\b/, /\baccutite\b/],
@@ -493,28 +507,38 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "sclerotherapy",
 		label: "Sclerotherapy",
-		match: [/\bsclerotherapy\b/, /\bspider veins?\b/],
+		match: [/\bsclerotherapy\b/, /\bsclero\b/, /\bspider veins?\b/],
+		// Laser vein treatment is not an injection.
+		exclude: [/\blaser\b/, /\byag\b/, /\bsun damage\b/],
 		description:
 			"Sclerotherapy is an injection of a solution into small spider or varicose veins that makes them close and fade over time.",
 	},
 	{
 		id: "led-therapy",
 		label: "LED light therapy",
-		match: [/\bled\b/, /\bred light\b/],
+		match: [/\bled (light|therapy|facial|mask)\b/, /\b(red|blue) light\b/, /\bcelluma\b/],
 		description:
 			"LED light therapy shines specific colors of light, such as red or blue, on the skin as a gentle, painless treatment.",
 	},
 	{
 		id: "skin-lesion-removal",
+		surgical: true,
 		label: "Mole, skin tag or cyst removal",
 		match: [/\bmoles?\b/, /\bskin tags?\b/, /\bcysts?\b/, /\blesions?\b/],
+		exclude: [/\bvascular\b/, /\bkeratosis\b/],
 		description:
 			"Removal of a small growth on the skin, such as a mole, skin tag or cyst, usually done in the office with local numbing.",
 	},
 	{
 		id: "thread-lift",
 		label: "Thread lift",
-		match: [/\bthreads?\b/, /\binstalift\b/],
+		match: [
+			/\bthread ?lifts?\b/,
+			/\bpdo\b/,
+			/\binstalift\b/,
+			/\b(lifting|smooth|glow|collagen|barber|mono|cog) ?threads?\b/,
+		],
+		exclude: [/\bveins?\b/],
 		description:
 			"A thread lift places dissolvable threads under the skin to gently lift sagging areas, such as the cheeks or jawline, without surgery.",
 	},
@@ -539,12 +563,19 @@ export const PROCEDURE_LIBRARY = [
 		id: "breast-augmentation",
 		surgical: true,
 		label: "Breast augmentation",
-		match: [/\bbreast aug/, /\bbreast enlargement\b/, /\b(saline|silicone) breast\b/, /\baugmentation mammaplasty\b/],
+		match: [
+			/\bbreast aug/,
+			/\bbreast enlargement\b/,
+			/\b(saline|silicone) breast\b/,
+			/\baugmentation mamm[ao]plasty\b/,
+			/\bmamm[ao]plasty\b.*\baugmentation\b/,
+		],
 		description:
 			"Breast augmentation is surgery that increases breast size or restores volume, usually with saline or silicone implants.",
 	},
 	{
 		id: "fat-transfer-breast",
+		surgical: true,
 		label: "Fat transfer to the breasts",
 		supersedes: ["breast-augmentation", "fat-transfer"],
 		match: [/\bfat (transfer|graft(ing)?)\b.*\bbreasts?\b/, /\bbreast\b.*\bfat (transfer|graft)/, /\bnatural breast aug/],
@@ -565,7 +596,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Breast lift with augmentation",
 		supersedes: ["breast-augmentation", "breast-lift"],
 		match: [
-			/^(?=.*\b(breast|mastopexy)\b)(?=.*\b(aug|augmentation|implants?)\b)(?=.*\b(lift|mastopexy)\b)(?!.*\b(no|without) implants?\b)(?!.*\brevision\b)/,
+			/^(?=.*\b(breast|mastopexy)\b)(?=.*\b(aug|augmentation|implants?)\b)(?=.*\b(lift|mastopexy)\b)(?!.*\b(no|without) implants?\b)(?!.*\b(revision|removal|explant|replace|replacement)\b)/,
 		],
 		description:
 			"A breast lift combined with breast augmentation: implants add volume while the lift removes extra skin and raises the breasts.",
@@ -574,7 +605,7 @@ export const PROCEDURE_LIBRARY = [
 		id: "breast-reduction",
 		surgical: true,
 		label: "Breast reduction",
-		match: [/\bbreast reduction\b/, /\breduction mamm[ao]plasty\b/, /\bmamm[ao]plasty\b/],
+		match: [/\bbreast reduction\b/, /\breduction mamm[ao]plasty\b/, /\bmamm[ao]plasty\b.*\breduction\b/],
 		description:
 			"Breast reduction surgery removes breast tissue, fat and skin to make the breasts smaller and lighter, and reshapes them.",
 	},
@@ -589,6 +620,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "breast-implant-removal",
+		surgical: true,
 		label: "Breast implant removal (explant)",
 		match: [
 			/\bexplant/,
@@ -597,12 +629,13 @@ export const PROCEDURE_LIBRARY = [
 			/\ben bloc\b/,
 			/\bcapsulectomy\b/,
 		],
-		exclude: [/\bdermal\b/],
+		exclude: [/\bdermal\b/, /\b(contraceptive|nexplanon|birth control|hormone|pellets?)\b/],
 		description:
 			"Breast implant removal (explant) takes out breast implants, sometimes along with the scar tissue capsule around them, called a capsulectomy.",
 	},
 	{
 		id: "breast-revision",
+		surgical: true,
 		label: "Breast implant revision",
 		supersedes: ["breast-augmentation", "breast-implant-removal"],
 		match: [
@@ -623,6 +656,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "nipple-areola",
+		surgical: true,
 		label: "Nipple or areola surgery",
 		match: [
 			/\b(inverted|inversion) nipples?\b/,
@@ -635,6 +669,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "axillary-breast",
+		surgical: true,
 		label: "Underarm breast tissue removal",
 		supersedes: ["liposuction"],
 		match: [/\baxillary (breast|roll)\b/],
@@ -643,6 +678,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "pectoral-implants",
+		surgical: true,
 		label: "Pectoral implants",
 		match: [/\bpec(toral)? (implants?|augmentation)\b/],
 		description:
@@ -661,6 +697,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "panniculectomy",
+		surgical: true,
 		label: "Panniculectomy",
 		match: [/\bpanniculectomy\b/],
 		description:
@@ -688,12 +725,21 @@ export const PROCEDURE_LIBRARY = [
 		surgical: true,
 		label: "Liposuction",
 		match: [/\blipo(suction|plasty|sculpt\w*)?\b/, /\blipo ?360\b/, /\bsmart ?lipo\b/, /\bvaser\b/],
-		exclude: [/\b(does not|not) include\b/, /\btop surgery\b/, /\bdeflation\b/],
+		// "Lipo C injection", "Lipo-Mino shot" and "Lipo Dissolve" are injections,
+		// not liposuction.
+		exclude: [
+			/\blipo ?(b|c|mino|dissolve)\b/,
+			/\b(injections?|shots?|dissolve|dissolving)\b/,
+			/\b(does not|not) include\b/,
+			/\btop surgery\b/,
+			/\bdeflation\b/,
+		],
 		description:
 			"Liposuction removes fat from specific areas, such as the abdomen, flanks or thighs, through small incisions using a thin tube.",
 	},
 	{
 		id: "lipedema",
+		surgical: true,
 		label: "Lipedema surgery",
 		supersedes: ["liposuction"],
 		match: [/\blipedema\b/],
@@ -702,6 +748,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "buffalo-hump",
+		surgical: true,
 		label: "Buffalo hump removal",
 		supersedes: ["liposuction"],
 		match: [/\bbuffalo hump\b/],
@@ -735,6 +782,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "buttock-implants",
+		surgical: true,
 		label: "Buttock implants",
 		match: [/\bbutt(ock)? implants?\b/, /\bgluteal implants?\b/],
 		description:
@@ -748,9 +796,9 @@ export const PROCEDURE_LIBRARY = [
 		match: [
 			/\bbody ?lift\b/,
 			/\bbelt lipectomy\b/,
-			/\bafter weight loss\b/,
-			/\bpost weight loss\b/,
-			/\bmassive weight loss\b/,
+			// Only when the whole name is the weight-loss phrase; "Tummy tuck
+			// after weight loss" is a tummy tuck.
+			/^(body contouring )?(after|post) (massive )?weight loss( surgery)?$/,
 		],
 		description:
 			"A body lift removes loose skin and fat around the abdomen, hips, thighs and buttocks, usually after major weight loss.",
@@ -774,6 +822,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "back-lift",
+		surgical: true,
 		label: "Back lift",
 		match: [/\bback lift\b/, /\bbra ?line\b/, /\bback tuck\b/],
 		description:
@@ -781,6 +830,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "calf-implants",
+		surgical: true,
 		label: "Calf augmentation",
 		supersedes: ["fat-transfer"],
 		match: [/\bcalf (implants?|augmentation)\b/],
@@ -789,6 +839,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "fat-transfer",
+		surgical: true,
 		label: "Fat transfer (fat grafting)",
 		match: [/\bfat (transfer|graft(ing)?|grafts|injections?)\b/, /\blipofilling\b/],
 		description:
@@ -801,7 +852,8 @@ export const PROCEDURE_LIBRARY = [
 		surgical: true,
 		label: "Facelift",
 		supersedes: ["neck-lift"],
-		match: [/\bface ?lifts?\b/, /\brhytidectomy\b/, /\bdeep plane\b/, /\bface (and )?neck lift\b/],
+		match: [/\bface ?lifts?\b/, /\brhytidectomy\b/, /\bface (and )?neck lift\b/],
+		exclude: [/\bliquid\b/, /\bthreads?\b/, /\bvampire\b/],
 		description:
 			"A facelift tightens the deeper tissues and removes extra skin of the lower face and jaw to reduce sagging. It is often combined with a neck lift.",
 	},
@@ -809,7 +861,7 @@ export const PROCEDURE_LIBRARY = [
 		id: "neck-lift",
 		surgical: true,
 		label: "Neck lift",
-		match: [/\bneck ?lift\b/, /\bplatysmaplasty\b/, /\bneck rejuvenation\b/],
+		match: [/\bneck ?lift\b/, /\bplatysmaplasty\b/],
 		description:
 			"A neck lift removes extra skin and fat under the chin and jaw and tightens the neck muscles for a smoother neck line.",
 	},
@@ -818,11 +870,13 @@ export const PROCEDURE_LIBRARY = [
 		surgical: true,
 		label: "Brow lift",
 		match: [/\bbrow ?lift\b/, /\bforehead lift\b/],
+		exclude: [/\b(botox|tox|neurotoxin|dysport|chemical|threads?|lamination)\b/],
 		description:
 			"A brow lift raises sagging eyebrows and smooths forehead lines, using small incisions in the hairline or scalp.",
 	},
 	{
 		id: "forehead-reduction",
+		surgical: true,
 		label: "Forehead reduction",
 		match: [/\bforehead reduction\b/, /\bhairline lowering\b/],
 		description:
@@ -833,7 +887,8 @@ export const PROCEDURE_LIBRARY = [
 		surgical: true,
 		label: "Eyelid surgery (blepharoplasty)",
 		match: [
-			/\bblephar/,
+			/\bblepharoplast/,
+			/\bblepharocanthoplast/,
 			/\bbleph\b/,
 			/^(upper|lower|4|quad)?( (and|or) (upper|lower))? ?eye ?lids?\b/,
 			/\beye ?lids? (surgery|lift|tuck|plastic)/,
@@ -848,12 +903,14 @@ export const PROCEDURE_LIBRARY = [
 		surgical: true,
 		label: "Rhinoplasty (nose surgery)",
 		supersedes: ["septoplasty"],
-		match: [/\brhino/, /\bnose (job|surgery|reshaping)\b/, /\bnostril\b/, /\bsepto ?rhino/],
+		match: [/\brhinoplast/, /\brhino\b/, /\bsepto ?rhino/, /\bnose (job|surgery|reshaping)\b/, /\bnostril\b/],
+		exclude: [/\bliquid\b/, /\bfillers?\b/],
 		description:
 			"Rhinoplasty is surgery to reshape the nose, for example to change its size, profile or tip. It can also be done to improve breathing.",
 	},
 	{
 		id: "septoplasty",
+		surgical: true,
 		label: "Septoplasty",
 		match: [/\bseptoplasty\b/],
 		description:
@@ -861,6 +918,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "otoplasty",
+		surgical: true,
 		label: "Ear pinning (otoplasty)",
 		match: [/\botoplasty\b/, /\bear ?pinning\b/, /\bear surgery\b/, /\bear reduction\b/],
 		description:
@@ -868,6 +926,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "earlobe-repair",
+		surgical: true,
 		label: "Earlobe repair",
 		supersedes: ["otoplasty"],
 		match: [/\bear ?lobes?\b/],
@@ -877,6 +936,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "chin-implant",
+		surgical: true,
 		label: "Chin augmentation",
 		match: [/\bchin (implants?|augmentation)\b/, /\bgenioplasty\b/, /\bmentoplasty\b/],
 		description:
@@ -884,6 +944,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "cheek-implants",
+		surgical: true,
 		label: "Cheek implants",
 		match: [/\bcheek implants?\b/],
 		description:
@@ -891,20 +952,25 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "buccal-fat-removal",
+		surgical: true,
 		label: "Buccal fat removal",
 		match: [/\bbuccal\b/],
+		exclude: [/\bfillers?\b/],
 		description:
 			"Buccal fat removal takes out some of the fat pads inside the cheeks through a small cut inside the mouth, to slim the lower cheeks.",
 	},
 	{
 		id: "lip-lift",
+		surgical: true,
 		label: "Lip lift",
 		match: [/\blip lift\b/, /\bbullhorn\b/],
+		exclude: [/\b(botox|tox|neurotoxin|dysport|fillers?|threads?)\b/],
 		description:
 			"A lip lift removes a small strip of skin under the nose to shorten the space above the upper lip, so more of the lip shows.",
 	},
 	{
 		id: "tracheal-shave",
+		surgical: true,
 		label: "Tracheal shave",
 		match: [/\btracheal shave\b/, /\bchondrolaryngoplasty\b/],
 		description:
@@ -912,6 +978,7 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "hair-transplant",
+		surgical: true,
 		label: "Hair transplant",
 		match: [
 			/\bhair transplants?\b/,
@@ -929,6 +996,7 @@ export const PROCEDURE_LIBRARY = [
 	// ── Intimate ────────────────────────────────────────────────────────────
 	{
 		id: "labiaplasty",
+		surgical: true,
 		label: "Labiaplasty",
 		supersedes: ["vaginal-rejuvenation"],
 		match: [/\blabiaplasty\b/, /\blabioplasty\b/],
@@ -937,9 +1005,11 @@ export const PROCEDURE_LIBRARY = [
 	},
 	{
 		id: "vaginoplasty",
+		surgical: true,
 		label: "Vaginoplasty",
 		match: [/\bvaginoplasty\b/],
-		description: "Vaginoplasty is surgery to tighten the vaginal canal and the surrounding muscles.",
+		description:
+			"Vaginoplasty is surgery on the vaginal canal. In cosmetic clinics it usually means tightening the canal and the surrounding muscles.",
 	},
 	{
 		id: "vaginal-rejuvenation",

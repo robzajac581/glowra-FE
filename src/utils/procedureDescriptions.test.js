@@ -87,6 +87,89 @@ describe("findProcedureEntry", () => {
 	});
 });
 
+// Review of PR #14: each of these used to resolve to the wrong explainer. A
+// wrong description is worse than none, so most now expect null or a
+// narrower entry.
+describe("regression: names that used to get the wrong description", () => {
+	it.each([
+		// "Lipo" injections are not liposuction
+		["Lipo C Injection", "vitamin-injection"],
+		["Lipo-Mino Shot", "vitamin-injection"],
+		["LIPO B/MICC", "vitamin-injection"],
+		["Lipo Dissolve", "mesotherapy"],
+		// BBL with laser lipo is still a Brazilian butt lift, not IPL
+		["Brazilian Butt Lift (BBL) with Laser Lipo", "brazilian-butt-lift"],
+		// narrowed facelift / body-lift patterns
+		["Deep Plane Neck Lift", "neck-lift"],
+		["Deep Plane Facelift", "facelift"],
+		["Tummy Tuck after weight loss", "tummy-tuck"],
+		["Body Contouring after weight loss", "body-lift"],
+		// mammaplasty wording
+		["Augmentation Mammaplasty", "breast-augmentation"],
+		["Reduction Mammoplasty", "breast-reduction"],
+		// nose jobs done with filler
+		["Non-Surgical Nose Job (Filler)", "non-surgical-rhinoplasty"],
+		["Liquid Nose Job", "non-surgical-rhinoplasty"],
+		// injectable or thread "lifts" are not surgery
+		["Botox Brow Lift", "botox"],
+		["PDO Threads Facelift", "thread-lift"],
+		// real context still matches
+		["PDO Thread Lift", "thread-lift"],
+		["LED Light Therapy", "led-therapy"],
+		["IV Hydration Drip", "iv-therapy"],
+		["Beauty Boost IV", "iv-therapy"],
+		["Under Eye Filler", "under-eye-filler"],
+		["Breast Implant Removal & Breast Lift", null],
+	])("%s -> %s", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+
+	it.each([
+		"Non-Surgical Lip Lift",
+		"Non-Surgical Chin Augmentation",
+		"Non-Surgical Labiaplasty",
+		"Non-Surgical Otoplasty",
+		"Non-Surgical Buccal Fat Removal",
+		"Non-Invasive Cheek Implants",
+		"Non-Surgical Panniculectomy",
+		"Non-Surgical Facelift",
+		"Under Eye Bag Removal",
+		"Thread Vein Removal",
+		"Nurse-led Consultation",
+		"Stage IV",
+		"Mammoplasty",
+		"Rhinophyma Treatment",
+		"Blepharospasm Consult",
+		"Liquid Facelift",
+		"Contraceptive Implant Removal",
+		"Nd-Yag Laser Spider Vein Removal",
+		"Vascular Lesion Treatment",
+		"Neck Rejuvenation Treatment",
+	])("%s -> no description", (name) => {
+		expect(idFor(name)).toBeNull();
+	});
+
+	it("flags every surgery entry as surgical", () => {
+		const surgical = new Set(PROCEDURE_LIBRARY.filter((e) => e.surgical).map((e) => e.id));
+		for (const id of [
+			"lip-lift",
+			"chin-implant",
+			"labiaplasty",
+			"otoplasty",
+			"buccal-fat-removal",
+			"cheek-implants",
+			"panniculectomy",
+			"vaginoplasty",
+			"septoplasty",
+			"hair-transplant",
+			"breast-implant-removal",
+			"breast-revision",
+		]) {
+			expect(surgical.has(id)).toBe(true);
+		}
+	});
+});
+
 describe("getProcedureDescription", () => {
 	it("returns the library label and description", () => {
 		expect(getProcedureDescription("Botox")).toEqual({
