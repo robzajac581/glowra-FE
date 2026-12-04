@@ -136,6 +136,12 @@ describe("noindex for thin clinics (GLO-100)", () => {
 			return json(clinic);
 		});
 	};
+	// Helmet leaves the last title behind between tests, so clear it: the
+	// title then only matches once this render's data (clinic, procedures and
+	// photos, set in one batch) has loaded.
+	beforeEach(() => {
+		document.title = "";
+	});
 	const settled = () => waitFor(() => expect(document.title).toMatch(/Glow Med Spa/));
 
 	it("adds noindex when the clinic has fewer than 3 priced procedures", async () => {

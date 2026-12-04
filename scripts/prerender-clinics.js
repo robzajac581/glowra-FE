@@ -36,6 +36,7 @@ require("./load-env.js");
 
 const { isValidClinic, renderClinic, fillTemplate, clinicOutputPath } = require("./lib/clinic-prerender");
 const { writeSitemap } = require("./generate-sitemap");
+const { isCompleteDataClinic } = require("../src/seo/completeData");
 
 const ROOT = path.join(__dirname, "..");
 const BUILD_DIR = path.join(ROOT, "build");
@@ -86,9 +87,18 @@ const run = async () => {
 	const redirects = {};
 	let written = 0;
 	let invalid = 0;
+	let thin = 0;
 	for (const clinic of clinics) {
 		if (!isValidClinic(clinic)) {
 			invalid += 1;
+			continue;
+		}
+		// The API applies the bar in SQL; re-check it with the same predicate
+		// the sitemap uses (e.g. a 0.0 rating), so every prerendered, indexable
+		// page is also in the sitemap. Skipped clinics stay client-rendered,
+		// where Clinic.jsx marks them noindex (GLO-100).
+		if (!isCompleteDataClinic(clinic)) {
+			thin += 1;
 			continue;
 		}
 		let html;
@@ -110,6 +120,7 @@ const run = async () => {
 	fs.writeFileSync(REDIRECTS_PATH, JSON.stringify(redirects), "utf8");
 
 	if (invalid) console.warn(`WARNING: clinic prerender skipped ${invalid} malformed clinic record(s)`);
+	if (thin) console.warn(`WARNING: clinic prerender skipped ${thin} clinic(s) below the complete-data bar`);
 	console.log(`Prerendered ${written} clinic page(s) from ${ENDPOINT}`);
 
 	try {
