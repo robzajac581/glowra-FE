@@ -1,0 +1,71 @@
+// Smoke tests: home -> search -> clinic -> consultation request (GLO-126).
+// Every network call is mocked by e2e/mockApi.js; nothing leaves the browser.
+const { test, expect } = require("@playwright/test");
+const { mockApis } = require("./mockApi");
+
+let calls;
+
+test.beforeEach(async ({ page }) => {
+	calls = await mockApis(page);
+});
+
+test.afterEach(() => {
+	// A search-API path with no fixture means the app grew a new call: add a
+	// fixture for it rather than letting the page silently get a 404.
+	expect(calls.unmocked, "search API paths with no e2e fixture").toEqual([]);
+});
+
+test("home page loads", async ({ page }) => {
+	await page.goto("/");
+	await expect(page.getByRole("heading", { level: 1, name: /discover & book your next cosmetic procedure/i })).toBeVisible();
+	await expect(page.getByRole("button", { name: /^search/i })).toBeVisible();
+});
+
+test("search from the home page returns clinic results", async ({ page }) => {
+	await page.goto("/");
+	await page.getByPlaceholder(/procedure, clinic/i).fill("Botox");
+	await page.getByRole("button", { name: /^search/i }).click();
+
+	await expect(page).toHaveURL(/\/search\?.*searchQuery=Botox/);
+	await expect(page.getByRole("link", { name: /glow med spa/i }).first()).toBeVisible();
+	await expect(page.getByRole("link", { name: /sunrise aesthetics/i }).first()).toBeVisible();
+});
+
+test("a search result opens the clinic page", async ({ page }) => {
+	await page.goto("/search?searchQuery=Botox");
+	await page.getByRole("link", { name: /glow med spa/i }).first().click();
+
+	await expect(page).toHaveURL(/\/clinic\/glow-med-spa-101/);
+	await expect(page.getByRole("heading", { name: /glow med spa/i }).first()).toBeVisible();
+	await expect(page.getByText("Botox").first()).toBeVisible();
+});
+
+test("the consultation form posts the expected payload (mocked, never sent)", async ({ page }) => {
+	await page.goto("/clinic/glow-med-spa-101");
+
+	// Add a procedure to the estimate.
+	const botoxRow = page.getByRole("row").filter({ hasText: "Botox" }).first();
+	await botoxRow.getByRole("button", { name: /add/i }).click();
+
+	const form = page.locator("#consultation-request-section").first();
+	await expect(form.getByText("Estimate Overview")).toBeVisible();
+
+	await form.getByPlaceholder("Enter your name").fill("Smoke Test");
+	await form.getByPlaceholder("Enter your Email").fill("smoke-test@example.com");
+	await form.getByRole("button", { name: /request a consultation/i }).click();
+
+	await expect(form.getByText("Request Submitted!")).toBeVisible();
+	expect(calls.bookings).toEqual([
+		{
+			firstName: "Smoke",
+			lastName: "Test",
+			email: "smoke-test@example.com",
+			phone: null,
+			message: null,
+			patientStatus: "new",
+			clinicId: "101",
+			clinicName: "Glow Med Spa",
+			selectedProcedures: [{ id: 9001, name: "Botox", price: 12 }],
+		},
+	]);
+});

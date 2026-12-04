@@ -19,6 +19,23 @@ You may also see any lint errors in the console.
 Launches the test runner in the interactive watch mode.\
 See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
 
+### `npm run test:e2e` (end-to-end smoke tests)
+
+A small Playwright suite in `e2e/` clicks through the site in Chromium: home page, search,
+clinic page, and the consultation form. It runs on every PR in CI.
+
+```
+npx playwright install chromium   # once
+npm run test:e2e                  # builds into build-e2e/, then runs the tests
+npx playwright test               # rerun without rebuilding
+```
+
+It needs no `.env`, database, secrets or network. The build points the APIs at fake `.test`
+hosts, and `e2e/mockApi.js` answers the search API from `e2e/fixtures.js`, captures the
+consultation POST (the test checks its payload; nothing is sent), and blocks every other
+outside request (Google, PostHog, production APIs). If the app adds a new search-API call,
+the tests fail until you add a fixture for it.
+
 ### `npm run build`
 
 Builds the app for production to the `build` folder.\

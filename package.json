@@ -43,6 +43,8 @@
 		"generate:blog-content": "node scripts/generate-blog-content.js",
 		"generate:sitemap": "node scripts/generate-sitemap.js",
 		"test": "react-scripts test",
+		"test:e2e:build": "node e2e/build.js",
+		"test:e2e": "node e2e/build.js && playwright test",
 		"eject": "react-scripts eject"
 	},
 	"eslintConfig": {
@@ -65,6 +67,7 @@
 	},
 	"devDependencies": {
 		"@babel/plugin-proposal-private-property-in-object": "^7.21.0",
+		"@playwright/test": "1.65.1",
 		"tailwindcss": "^3.4.7"
 	},
 	"overrides": {
