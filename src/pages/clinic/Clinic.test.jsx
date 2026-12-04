@@ -121,3 +121,57 @@ it("writes the clinic's title, description, canonical and JSON-LD into the head"
 	// The /photos endpoint only has proxy URLs; none may reach JSON-LD.
 	expect(JSON.stringify(schema)).not.toContain("photos/proxy");
 });
+
+describe("noindex for thin clinics (GLO-100)", () => {
+	const robots = () => document.head.querySelector('meta[name="robots"]');
+	const THREE_PRICED = {
+		...PROCEDURES,
+		Lips: { categoryId: 3, procedures: [{ id: 4, name: "Lip Filler", price: 650 }] },
+	};
+	const mockFetch = ({ procedures = THREE_PRICED, photos = PHOTOS, clinic = CLINIC, photosOk = true } = {}) => {
+		global.fetch = jest.fn((url) => {
+			if (url.endsWith("/procedures")) return json(procedures);
+			if (url.endsWith("/providers")) return json({ providers: [] });
+			if (url.endsWith("/photos")) return photosOk ? json(photos) : Promise.resolve({ ok: false });
+			return json(clinic);
+		});
+	};
+	// Helmet leaves the last title behind between tests, so clear it: the
+	// title then only matches once this render's data (clinic, procedures and
+	// photos, set in one batch) has loaded.
+	beforeEach(() => {
+		document.title = "";
+	});
+	const settled = () => waitFor(() => expect(document.title).toMatch(/Glow Med Spa/));
+
+	it("adds noindex when the clinic has fewer than 3 priced procedures", async () => {
+		mockFetch({ procedures: PROCEDURES });
+		renderAt("/clinic/glow-med-spa-42");
+		await waitFor(() => expect(robots() && robots().getAttribute("content")).toBe("noindex"));
+	});
+
+	it("adds noindex when the clinic has no photo or no rating", async () => {
+		mockFetch({ photos: { photos: [] } });
+		const first = renderAt("/clinic/glow-med-spa-42");
+		await waitFor(() => expect(robots() && robots().getAttribute("content")).toBe("noindex"));
+		first.unmount();
+
+		mockFetch({ clinic: { ...CLINIC, rating: 0 } });
+		renderAt("/clinic/glow-med-spa-42");
+		await waitFor(() => expect(robots() && robots().getAttribute("content")).toBe("noindex"));
+	});
+
+	it("leaves a complete-data clinic indexable", async () => {
+		mockFetch();
+		renderAt("/clinic/glow-med-spa-42");
+		await settled();
+		expect(robots()).toBeNull();
+	});
+
+	it("does not guess noindex when /photos failed", async () => {
+		mockFetch({ photosOk: false });
+		renderAt("/clinic/glow-med-spa-42");
+		await settled();
+		expect(robots()).toBeNull();
+	});
+});

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const fs = require("fs");
 const path = require("path");
+const { buildSitemapEntries, renderSitemapXml } = require("./lib/sitemap");
 
 const ROOT = path.join(__dirname, "..");
 const BLOG_JSON_PATH = path.join(ROOT, "src", "generated", "blog-content.json");
@@ -19,13 +20,18 @@ const readBlogPosts = () => {
 	return JSON.parse(fs.readFileSync(BLOG_JSON_PATH, "utf8"));
 };
 
-const toUrlEntry = ({ pathName, lastMod }) => {
-	const normalizedPath = pathName.startsWith("/") ? pathName : `/${pathName}`;
-	return `
-  <url>
-    <loc>${siteUrl}${normalizedPath}</loc>
-    <lastmod>${lastMod}</lastmod>
-  </url>`;
+/**
+ * Write a sitemap with the core pages, every blog post and the given clinics
+ * (only those meeting the complete-data bar are listed; see lib/sitemap.js).
+ *
+ * @param {{ outPath?: string, clinics?: object[] }} options
+ * @returns {number} number of URLs written
+ */
+const writeSitemap = ({ outPath = SITEMAP_PATH, clinics = [] } = {}) => {
+	const entries = buildSitemapEntries({ siteUrl, blogPosts: readBlogPosts(), clinics });
+	fs.mkdirSync(path.dirname(outPath), { recursive: true });
+	fs.writeFileSync(outPath, renderSitemapXml(entries), "utf8");
+	return entries.length;
 };
 
 // AI crawler policy (GLO-103): allow search/retrieval and training bots so
@@ -59,35 +65,19 @@ Sitemap: ${baseUrl}/sitemap.xml
 `;
 };
 
+// Runs before the CRA build (scripts/build.js): writes the fallback sitemap
+// (core pages + blog, no clinics) into public/, which CRA copies to build/.
+// After the build, scripts/prerender-clinics.js overwrites build/sitemap.xml
+// with the complete-data clinics added. If the API is unreachable then, this
+// fallback is what gets deployed (GLO-100).
 const run = () => {
-	const nowIso = new Date().toISOString();
-	const blogPosts = readBlogPosts();
-
-	const coreRoutes = [
-		{ pathName: "/", lastMod: nowIso },
-		{ pathName: "/search", lastMod: nowIso },
-		{ pathName: "/blog", lastMod: nowIso },
-	];
-
-	const blogRoutes = blogPosts.map((post) => ({
-		pathName: `/blog/${post.slug}`,
-		lastMod: new Date(post.date).toISOString(),
-	}));
-
-	const entries = [...coreRoutes, ...blogRoutes].map(toUrlEntry).join("");
-
-	const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}
-</urlset>
-`;
-
-	const robots = buildRobots(siteUrl);
-
-	fs.mkdirSync(PUBLIC_DIR, { recursive: true });
-	fs.writeFileSync(SITEMAP_PATH, sitemap, "utf8");
-	fs.writeFileSync(ROBOTS_PATH, robots, "utf8");
-
-	console.log(`Generated sitemap with ${coreRoutes.length + blogRoutes.length} URL(s)`);
+	const count = writeSitemap();
+	fs.writeFileSync(ROBOTS_PATH, buildRobots(siteUrl), "utf8");
+	console.log(`Generated fallback sitemap with ${count} URL(s) (clinics are added after the build)`);
 };
 
-run();
+if (require.main === module) {
+	run();
+}
+
+module.exports = { writeSitemap };
