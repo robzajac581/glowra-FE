@@ -18,10 +18,15 @@
  * /clinic/:id URLs with a 301 (GLO-101). Clinics not in the file fall through
  * to the SPA, which redirects client-side.
  *
+ * It then rewrites build/sitemap.xml (GLO-100): core pages + blog posts + the
+ * clinics from the same response that meet the complete-data bar, with each
+ * clinic's updatedAt as lastmod. No extra request.
+ *
  * Unlike the blog prerender, a failure here does NOT fail the build: if the
  * API is down, slow (Render cold start), or doesn't have the endpoint yet,
- * the build logs a warning and the clinic pages stay client-rendered, as they
- * were before. Set PRERENDER_CLINICS=false to skip it on purpose.
+ * the build logs a warning, the clinic pages stay client-rendered, as they
+ * were before, and build/sitemap.xml stays the fallback written before the
+ * build by scripts/generate-sitemap.js (core pages + blog, no clinics). Set PRERENDER_CLINICS=false to skip it on purpose.
  */
 const fs = require("fs");
 const path = require("path");
@@ -30,11 +35,13 @@ process.env.NODE_ENV = process.env.NODE_ENV || "production";
 require("./load-env.js");
 
 const { isValidClinic, renderClinic, fillTemplate, clinicOutputPath } = require("./lib/clinic-prerender");
+const { writeSitemap } = require("./generate-sitemap");
 
 const ROOT = path.join(__dirname, "..");
 const BUILD_DIR = path.join(ROOT, "build");
 const TEMPLATE_PATH = path.join(BUILD_DIR, "index.html");
 const REDIRECTS_PATH = path.join(BUILD_DIR, "clinic-redirects.json");
+const SITEMAP_PATH = path.join(BUILD_DIR, "sitemap.xml");
 const SITE_URL = (process.env.REACT_APP_SITE_URL || "https://www.glowra.com").trim().replace(/\/+$/, "");
 const API_BASE_URL = (process.env.REACT_APP_API_URL || "http://localhost:3001").trim().replace(/\/+$/, "");
 const ENDPOINT = `${API_BASE_URL}/api/clinics/indexable`;
@@ -104,6 +111,14 @@ const run = async () => {
 
 	if (invalid) console.warn(`WARNING: clinic prerender skipped ${invalid} malformed clinic record(s)`);
 	console.log(`Prerendered ${written} clinic page(s) from ${ENDPOINT}`);
+
+	try {
+		const urls = writeSitemap({ outPath: SITEMAP_PATH, clinics });
+		console.log(`Wrote ${SITEMAP_PATH} with ${urls} URL(s), including complete-data clinics`);
+	} catch (error) {
+		// The fallback sitemap written before the build is still in build/.
+		console.warn(`WARNING: sitemap with clinics not written: ${error.message}. Fallback sitemap kept.`);
+	}
 };
 
 run().catch((error) => skip(`unexpected error: ${error.message}`));

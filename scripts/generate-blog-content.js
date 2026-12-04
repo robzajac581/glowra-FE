@@ -19,6 +19,8 @@ const buildPostFromHtml = (post) => {
 	return {
 		title: String(post.title || "").trim(),
 		date: String(post.date || post.publishedAt || "").trim(),
+		// Sitemap lastmod (GLO-100). Absent when the API doesn't send it.
+		...(post.updatedAt ? { updatedAt: String(post.updatedAt).trim() } : {}),
 		slug: String(post.slug || "").trim(),
 		description: String(post.description || "").trim(),
 		html: String(post.html || ""),
@@ -66,7 +68,8 @@ const run = async () => {
 			if (!detailData.success || !detailData.post) {
 				throw new Error(`Failed loading post "${slug}": invalid payload`);
 			}
-			return detailData.post;
+			// The list summary carries updatedAt even if the detail doesn't.
+			return { ...detailData.post, updatedAt: detailData.post.updatedAt || summary.updatedAt };
 		})
 	);
 	const posts = detailedPosts.map(buildPostFromHtml);
