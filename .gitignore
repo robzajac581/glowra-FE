@@ -22,3 +22,8 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# e2e (Playwright, GLO-126)
+/build-e2e
+/test-results
+/playwright-report

@@ -19,3 +19,22 @@ jobs:
       - run: npx react-scripts test --watchAll=false
         env:
           CI: "true"
+
+      # E2E smoke suite (GLO-126): builds the app against mocked APIs and
+      # clicks home -> search -> clinic -> consultation form. No network,
+      # DB or secrets; every request is mocked or blocked in e2e/mockApi.js.
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: E2E smoke tests
+        run: npm run test:e2e
+        env:
+          CI: "true"
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
