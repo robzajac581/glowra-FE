@@ -116,6 +116,8 @@ export const PROCEDURE_LIBRARY = [
 		weak: true,
 		supersedes: ["facial"],
 		match: [/\bfillers?\b/, /\bhyaluronic\b/],
+		// "Hyaluronic Acid Serum" is skincare, not an injection.
+		exclude: [/\b(serums?|creams?|moisturi[sz]ers?|masks?|skincare)\b/],
 		description:
 			"Dermal filler is a gel, usually made of hyaluronic acid, injected under the skin. It adds volume or smooths lines in areas like the lips, cheeks or under the eyes.",
 	},
@@ -257,7 +259,7 @@ export const PROCEDURE_LIBRARY = [
 		id: "hylenex",
 		label: "Filler dissolving (Hylenex)",
 		supersedes: ["group:filler"],
-		match: [/\bhylenex\b/, /\bfiller (dissolv|reversal|removal)/, /\bdissolving fillers?\b/],
+		match: [/\bhylenex\b/, /\bfillers? (dissolv|reversal|removal)/, /\bdissolving fillers?\b/],
 		description:
 			"Hylenex is an enzyme injection that dissolves hyaluronic acid filler, for example to adjust or remove filler placed before.",
 	},
@@ -313,7 +315,15 @@ export const PROCEDURE_LIBRARY = [
 			/\bmyers?( s)? cocktail\b/,
 			/\bdrips?$/,
 		],
-		exclude: [/\b(stage|grade|type|class|phase|level) iv\b/],
+		// "IV sedation" is anesthesia, and ketamine or antibiotic infusions are
+		// medical treatments, not vitamin drips.
+		exclude: [
+			/\b(stage|grade|type|class|phase|level) iv\b/,
+			/\bsedation\b/,
+			/\ban(a)?esthe/,
+			/\bketamine\b/,
+			/\bantibiotics?\b/,
+		],
 		description:
 			"IV therapy delivers fluids, vitamins and minerals directly into a vein through a small drip, usually over 30 to 60 minutes.",
 	},
@@ -345,7 +355,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Facial",
 		weak: true,
 		match: [/\bfacials?( package of \d+| single treatment| treatment)?$/],
-		exclude: [/\bmicroinjector\b/, /\bsalmon\b/, /\bradio ?frequency\b/],
+		exclude: [/\bmicroinjector\b/, /\bsalmon\b/, /\bradio ?frequency\b/, /\bvampire\b/],
 		description:
 			"A facial is a skin treatment that typically includes cleansing, exfoliation, extractions and a mask, tailored to your skin type.",
 	},
@@ -381,6 +391,7 @@ export const PROCEDURE_LIBRARY = [
 		id: "chemical-peel",
 		label: "Chemical peel",
 		match: [/\bpeels?\b/, /\bpell\b/, /\bglycolic\b/, /\bjessner\b/, /\btca\b/, /\bphenol\b/],
+		exclude: [/\bpeel off\b/],
 		description:
 			"A chemical peel applies an acid solution to remove the outer layers of skin. Light peels have little downtime; deeper peels take longer to heal.",
 	},
@@ -403,6 +414,17 @@ export const PROCEDURE_LIBRARY = [
 		id: "laser-hair-removal",
 		label: "Laser hair removal",
 		match: [/\blaser hair\b/, /\bhair (removal|reduction)\b/],
+		// Electrolysis, waxing, sugaring and threading remove hair without a
+		// laser; "laser hair growth" is a hair-loss treatment.
+		exclude: [
+			/\belectrolysis\b/,
+			/\bwax(ing)?\b/,
+			/\bsugaring\b/,
+			/\bthreading\b/,
+			/\bshav(e|ing)\b/,
+			/\b(re)?growth\b/,
+			/\bhair (loss|restoration)\b/,
+		],
 		description:
 			"Laser hair removal uses pulses of light to damage hair follicles and reduce hair growth. It takes several sessions spaced weeks apart.",
 	},
@@ -733,6 +755,17 @@ export const PROCEDURE_LIBRARY = [
 			/\b(does not|not) include\b/,
 			/\btop surgery\b/,
 			/\bdeflation\b/,
+			// Non-surgical "lipo" treatments and aftercare are not liposuction:
+			// "Lipo Cavitation", "Laser Lipo" / "Lipo Laser" (often a no-incision
+			// device), "Post-Lipo Lymphatic Massage", "Lipo Garment", "Lipo Foam".
+			/\bcavitation\b/,
+			/\blaser lipo\b/,
+			/\blipo laser\b/,
+			/\blipolysis\b/,
+			/\bradio ?frequency\b/,
+			/\bpost (op )?lipo\b/,
+			/\bpost ?op(erative)?\b/,
+			/\b(massages?|lymphatic|drainage|garments?|compression|foams?|boards?|aftercare|after care)\b/,
 		],
 		description:
 			"Liposuction removes fat from specific areas, such as the abdomen, flanks or thighs, through small incisions using a thin tube.",
@@ -955,7 +988,7 @@ export const PROCEDURE_LIBRARY = [
 		surgical: true,
 		label: "Buccal fat removal",
 		match: [/\bbuccal\b/],
-		exclude: [/\bfillers?\b/],
+		exclude: [/\bfillers?\b/, /\bmassage\b/],
 		description:
 			"Buccal fat removal takes out some of the fat pads inside the cheeks through a small cut inside the mouth, to slim the lower cheeks.",
 	},

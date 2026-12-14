@@ -170,6 +170,51 @@ describe("regression: names that used to get the wrong description", () => {
 	});
 });
 
+// Review round 2 of PR #14 (GLO-131, option A): more names that got the
+// wrong explainer. When unsure, show nothing.
+describe("regression round 2: non-surgical look-alikes get no wrong explainer", () => {
+	it.each([
+		// "lipo" devices and aftercare are not liposuction surgery
+		["Lipo Cavitation", null],
+		["Post-Lipo Lymphatic Massage", null],
+		["Laser Lipo", null],
+		["Lipo Laser", null],
+		["Radiofrequency Lipo", null],
+		["Lipo Garment", null],
+		["Lipo Foam & Board", null],
+		["Post-op Care Lipo", null],
+		// IV sedation / ketamine infusions are not vitamin drips
+		["IV Sedation", null],
+		["Sedation (IV)", null],
+		["Ketamine IV Infusion", null],
+		// non-laser hair removal and hair-growth lasers
+		["Electrolysis", null],
+		["Electrolysis Hair Removal", null],
+		["Hair Removal - Waxing", null],
+		["Sugaring Hair Removal", null],
+		["Laser Hair Growth Therapy", null],
+		// skincare and massage look-alikes
+		["Hyaluronic Acid Serum", null],
+		["Buccal Massage", null],
+		["Peel-Off Mask", null],
+		["Vampire Facial", null],
+		// plural filler dissolving is Hylenex, not dermal filler
+		["Fillers Dissolving", "hylenex"],
+		// real procedures still match
+		["Liposuction", "liposuction"],
+		["Smart Lipo", "liposuction"],
+		["VASER Lipo Abdomen", "liposuction"],
+		["IV Vitamin C", "iv-therapy"],
+		["NAD+ IV Drip", "iv-therapy"],
+		["Laser Hair Removal Full Body", "laser-hair-removal"],
+		["Buccal Fat Removal", "buccal-fat-removal"],
+		["VI Peel", "chemical-peel"],
+		["Hyaluronic Acid Filler", "dermal-filler"],
+	])("%s -> %s", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+});
+
 describe("getProcedureDescription", () => {
 	it("returns the library label and description", () => {
 		expect(getProcedureDescription("Botox")).toEqual({
