@@ -8,8 +8,9 @@
  * normalized name (see `normalizeProcedureName` in utils/procedureDescriptions).
  * Lookup rules live there too; the short version:
  *
- *   - `weak` entries (generic ones like "facial" or "dermal filler") only win
- *     when no specific entry matches.
+ *   - `weak` entries (generic ones like "facial" or "dermal filler") lose to
+ *     a specific entry in the same group or one that supersedes them; an
+ *     unrelated weak match makes the name ambiguous ("Botox and filler").
  *   - `supersedes` lists entry ids (or `group:<name>`) that this entry beats
  *     when both match, e.g. "lip flip" beats "Botox" for "Botox lip flip".
  *   - Entries sharing a `group` that still tie fall back to the group's
@@ -32,6 +33,11 @@ export const PROCEDURE_GROUP_FALLBACKS = {
 	filler: "dermal-filler",
 };
 
+// Toxin-for-sweating names belong to the hyperhidrosis entry; if that entry
+// is vetoed (e.g. "Laser sweat reduction"), show nothing rather than the
+// wrinkle text.
+const SWEAT_NAMES = [/\bsweat/, /\bhyperhidrosis\b/];
+
 export const PROCEDURE_LIBRARY = [
 	// ── Neurotoxins ─────────────────────────────────────────────────────────
 	{
@@ -40,6 +46,7 @@ export const PROCEDURE_LIBRARY = [
 		group: "neurotoxin",
 		weak: true,
 		match: [/\bneurotoxins?\b/, /\bwrinkle relax/, /\bbotulinum\b/, /\btox\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"A neurotoxin, sometimes called a wrinkle relaxer, is an injection such as Botox or Dysport. It relaxes targeted muscles for a few months to soften expression lines.",
 	},
@@ -48,6 +55,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Botox",
 		group: "neurotoxin",
 		match: [/\bbotox\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"Botox is a prescription injection that relaxes specific facial muscles for a few months. It is most often used to soften lines on the forehead, between the brows and around the eyes.",
 	},
@@ -56,6 +64,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Dysport",
 		group: "neurotoxin",
 		match: [/\bdysport\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"Dysport is a brand of botulinum toxin injection, similar to Botox. It relaxes targeted muscles for a few months to soften expression lines, such as frown lines.",
 	},
@@ -64,6 +73,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Xeomin",
 		group: "neurotoxin",
 		match: [/\bxeomin\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"Xeomin is a brand of botulinum toxin injection, similar to Botox. It relaxes targeted muscles for a few months to soften expression lines.",
 	},
@@ -72,6 +82,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Jeuveau",
 		group: "neurotoxin",
 		match: [/\bjeuveau\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"Jeuveau is a brand of botulinum toxin injection, similar to Botox, made for frown lines between the brows. Its effect lasts a few months.",
 	},
@@ -80,6 +91,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Daxxify",
 		group: "neurotoxin",
 		match: [/\bdaxxify\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"Daxxify is a brand of botulinum toxin injection, similar to Botox, used for frown lines. It is designed to last longer than some other brands.",
 	},
@@ -88,6 +100,7 @@ export const PROCEDURE_LIBRARY = [
 		label: "Letybo",
 		group: "neurotoxin",
 		match: [/\bletybo\b/],
+		exclude: SWEAT_NAMES,
 		description:
 			"Letybo is a newer brand of botulinum toxin injection, similar to Botox, used for frown lines between the brows.",
 	},
@@ -110,7 +123,16 @@ export const PROCEDURE_LIBRARY = [
 			/\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b.*\bsweat/,
 			/\bsweat.*\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b/,
 		],
-		exclude: [/\bmira ?dry\b/, /\blaser\b/, /\bglands?\b/, /\bremoval\b/, /\bmicrowave\b/, /\biontophoresis\b/],
+		// miraDry, lasers and sweat-gland removal are other treatments. "Gland"
+		// and "removal" only veto when no toxin word is present, so "Botox
+		// Sweat Gland" still matches.
+		exclude: [
+			/\bmira ?dry\b/,
+			/\blaser\b/,
+			/\bmicrowave\b/,
+			/\biontophoresis\b/,
+			/^(?!.*\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b).*\b(glands?|removal)\b/,
+		],
 		description:
 			"Neurotoxin injections, such as Botox, placed in areas like the underarms or palms to reduce heavy sweating. The effect wears off over time.",
 	},
@@ -411,6 +433,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "microneedling",
 		label: "Microneedling",
+		supersedes: ["prp", "scar-revision"],
 		match: [/\bmicro ?needling\b/, /\bskin ?pen\b/, /\bcollagen induction\b/],
 		description:
 			"Microneedling uses a device with very fine needles to make tiny punctures in the skin. This prompts the skin's natural healing and collagen production.",
@@ -470,7 +493,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "laser-resurfacing",
 		label: "Laser skin resurfacing",
-		supersedes: ["chemical-peel", "facial"],
+		supersedes: ["chemical-peel", "facial", "scar-revision"],
 		match: [
 			/\bresurfacing\b/,
 			/\bco2\b/,
@@ -517,7 +540,7 @@ export const PROCEDURE_LIBRARY = [
 		id: "rf-assisted-lipo",
 		surgical: true,
 		label: "BodyTite / FaceTite",
-		supersedes: ["liposuction"],
+		supersedes: ["liposuction", "skin-tightening"],
 		match: [/\bbodytite\b/, /\bfacetite\b/, /\baccutite\b/],
 		description:
 			"BodyTite and FaceTite use a thin probe placed under the skin to deliver radiofrequency energy, melting small amounts of fat and tightening skin. It is a minimally invasive procedure.",
@@ -525,6 +548,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "renuvion",
 		label: "Renuvion (J-Plasma)",
+		supersedes: ["skin-tightening"],
 		match: [/\brenuvion\b/, /\bj ?plasma\b/],
 		description:
 			"Renuvion, also known as J-Plasma, uses helium plasma and radiofrequency energy to tighten loose skin. It is often done alongside liposuction or other surgery.",
@@ -676,12 +700,18 @@ export const PROCEDURE_LIBRARY = [
 		label: "Breast implant removal (explant)",
 		match: [
 			/\bexplant/,
-			/\bimplant removal\b/,
+			/\bimplants? removal\b/,
 			/\bremoval of (breast )?implants\b/,
 			/\ben bloc\b/,
 			/\bcapsulectomy\b/,
 		],
-		exclude: [/\bdermal\b/, /\b(contraceptive|nexplanon|birth control|hormone|pellets?)\b/],
+		// Implants elsewhere in the body (glute, lip, dental...) are not breast
+		// explants.
+		exclude: [
+			/\bdermal\b/,
+			/\b(contraceptive|nexplanon|birth control|hormone|pellets?)\b/,
+			/\b(glute\w*|butt(ock)?s?|lips?|chin|cheeks?|calf|calves|pec(toral)?s?|dental|tooth|teeth|jaw|testicular|penile|hip|facial|nose|nasal)\b/,
+		],
 		description:
 			"Breast implant removal (explant) takes out breast implants, sometimes along with the scar tissue capsule around them, called a capsulectomy.",
 	},
@@ -953,7 +983,10 @@ export const PROCEDURE_LIBRARY = [
 			/\bblepharoplast/,
 			/\bblepharocanthoplast/,
 			/\bbleph\b/,
-			/^(upper|lower|4|quad)?( (and|or) (upper|lower))? ?eye ?lids?\b/,
+			// A bare "Upper Eyelid(s)" means surgery; "Eyelid Filler", "Eyelid
+			// PRP" or "Eyelid Rejuvenation" do not.
+			/^(upper|lower|4|quad)?( (and|or) (upper|lower))? ?eye ?lids?( (both|bilateral|only))?$/,
+			/\beye ?lids? (lipo\w*|fat)\b/,
 			/\beye ?lids? (surgery|lift|tuck|plastic)/,
 			/\bcanthopexy\b/,
 			/\bcanthoplasty\b/,

@@ -40,7 +40,8 @@ function supersedes(winner, other) {
  *
  * 1. Collect every entry with a matching pattern and no matching `exclude`
  *    pattern (surgical entries are skipped for "non-surgical" names).
- * 2. Drop `weak` (generic) entries if any specific entry matched.
+ * 2. Drop a `weak` (generic) entry when a specific match is in its group or
+ *    supersedes it; unrelated weak matches stay (and make the name ambiguous).
  * 3. Drop entries superseded by another match.
  * 4. One left -> that entry. Several left, all in one group -> the group's
  *    generic entry. Otherwise -> null, because a combined or ambiguous name
@@ -61,9 +62,18 @@ export function findProcedureEntry(name) {
 			!(entry.exclude || []).some((pattern) => pattern.test(normalized)) &&
 			!(nonSurgical && entry.surgical)
 	);
-	if (matches.some((entry) => !entry.weak)) {
-		matches = matches.filter((entry) => !entry.weak);
-	}
+	// A weak (generic) entry is dropped only when a specific match covers it:
+	// same group ("Juvederm filler" -> Juvederm) or it is listed in that
+	// match's `supersedes`. An unrelated weak match stays, so combined names
+	// like "Botox and Filler" stay ambiguous and get no explainer.
+	const specific = matches.filter((entry) => !entry.weak);
+	matches = matches.filter(
+		(entry) =>
+			!entry.weak ||
+			!specific.some(
+				(other) => (entry.group && other.group === entry.group) || supersedes(other, entry)
+			)
+	);
 	// An entry is dropped only when another match beats it one-way; two
 	// entries that supersede each other (cheek filler / jawline filler) both
 	// stay and fall through to the group rule below.

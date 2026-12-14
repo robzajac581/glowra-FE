@@ -267,6 +267,54 @@ describe("regression round 3: look-alikes get no wrong explainer", () => {
 	});
 });
 
+// Review round 4 of PR #14.
+describe("regression round 4: eyelid, combos, toxin for sweat, implant removal", () => {
+	it.each([
+		// non-surgical eyelid treatments are not eyelid surgery (they get the
+		// generic treatment's explainer, or nothing)
+		["Eyelid Filler", "dermal-filler"],
+		["Eyelid PRP", "prp"],
+		["Eyelid Skin Tightening", "skin-tightening"],
+		["Eyelid Rejuvenation", null],
+		["Blepharoplasty", "blepharoplasty"],
+		["Upper Eyelid Lift", "blepharoplasty"],
+		["Laser Blepharoplasty", "blepharoplasty"],
+		["Upper Eyelids", "blepharoplasty"],
+		["Lower Eyelid Fat Repositioning", "blepharoplasty"],
+		// a specific match no longer hides an unrelated generic one: combos
+		// stay ambiguous
+		["Botox and Filler", null],
+		["Botox + Filler", null],
+		["Botox & Dermal Filler Package", null],
+		["Liposuction and Facial", null],
+		// related generic entries are still covered
+		["Microneedling with PRP", "microneedling"],
+		["Microneedling for Acne Scars", "microneedling"],
+		["Fractional Laser for Acne Scars", "laser-resurfacing"],
+		["Renuvion Skin Tightening", "renuvion"],
+		["FaceTite Skin Tightening", "rf-assisted-lipo"],
+		["Juvederm Filler", "juvederm"],
+		["Lip Filler", "lip-filler"],
+		["PRP Hair Restoration", "prp-hair"],
+		// toxin for sweat glands is the sweating explainer, never the wrinkle one
+		["Botox Sweat Gland", "hyperhidrosis"],
+		["Tox for sweat glands", "hyperhidrosis"],
+		["miraDry Sweat Reduction", null],
+		["Laser Sweat Reduction", null],
+		["Botox Laser Sweat Treatment", null],
+		["Sweat Gland Removal", null],
+		// implant removal elsewhere in the body is not a breast explant
+		["Glute Implant Removal", null],
+		["Lip Implant Removal", null],
+		["Dental Implant Removal", null],
+		["Breast Implant Removal", "breast-implant-removal"],
+		["Implant Removal", "breast-implant-removal"],
+		["Explant with Capsulectomy", "breast-implant-removal"],
+	])("%s -> %s", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+});
+
 describe("getProcedureDescription", () => {
 	it("returns the library label and description", () => {
 		expect(getProcedureDescription("Botox")).toEqual({
