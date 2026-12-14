@@ -103,7 +103,14 @@ export const PROCEDURE_LIBRARY = [
 		id: "hyperhidrosis",
 		label: "Botox for sweating (hyperhidrosis)",
 		supersedes: ["group:neurotoxin"],
-		match: [/\bhyperhidrosis\b/, /\bsweat/],
+		// Bare "sweat" names are often miraDry or laser treatments, so a sweat
+		// name only matches with a toxin word ("Botox for sweating").
+		match: [
+			/\bhyperhidrosis\b/,
+			/\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b.*\bsweat/,
+			/\bsweat.*\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b/,
+		],
+		exclude: [/\bmira ?dry\b/, /\blaser\b/, /\bglands?\b/, /\bremoval\b/, /\bmicrowave\b/, /\biontophoresis\b/],
 		description:
 			"Neurotoxin injections, such as Botox, placed in areas like the underarms or palms to reduce heavy sweating. The effect wears off over time.",
 	},
@@ -207,6 +214,8 @@ export const PROCEDURE_LIBRARY = [
 		group: "filler",
 		supersedes: ["group:filler"],
 		match: [/\blips? (filler|injection|augmentation|enhancement)/, /\bfillers? .*\blips?\b/, /\blip .*\bfillers?\b/],
+		// "Lip Augmentation Surgery", lip implants and fat transfer are not filler.
+		exclude: [/\bsurg(ery|ical)\b/, /\bimplants?\b/, /\bpermanent\b/, /\bfat\b/],
 		description:
 			"Lip filler is a hyaluronic acid gel injected into the lips to add volume, define their shape or smooth fine lines around the mouth.",
 	},
@@ -323,6 +332,9 @@ export const PROCEDURE_LIBRARY = [
 			/\ban(a)?esthe/,
 			/\bketamine\b/,
 			/\bantibiotics?\b/,
+			// "Fitzpatrick IV" is a skin type, not an IV drip.
+			/\bfitzpatrick\b/,
+			/\bskin type\b/,
 		],
 		description:
 			"IV therapy delivers fluids, vitamins and minerals directly into a vein through a small drip, usually over 30 to 60 minutes.",
@@ -391,7 +403,8 @@ export const PROCEDURE_LIBRARY = [
 		id: "chemical-peel",
 		label: "Chemical peel",
 		match: [/\bpeels?\b/, /\bpell\b/, /\bglycolic\b/, /\bjessner\b/, /\btca\b/, /\bphenol\b/],
-		exclude: [/\bpeel off\b/],
+		// "Hollywood Carbon Peel" is a laser treatment, not an acid peel.
+		exclude: [/\bpeel off\b/, /\bcarbon\b/, /\bhollywood\b/],
 		description:
 			"A chemical peel applies an acid solution to remove the outer layers of skin. Light peels have little downtime; deeper peels take longer to heal.",
 	},
@@ -424,6 +437,8 @@ export const PROCEDURE_LIBRARY = [
 			/\bshav(e|ing)\b/,
 			/\b(re)?growth\b/,
 			/\bhair (loss|restoration)\b/,
+			// hair removal creams are depilatories, not lasers
+			/\b(creams?|depilator\w*|epilator)\b/,
 		],
 		description:
 			"Laser hair removal uses pulses of light to damage hair follicles and reduce hair growth. It takes several sessions spaced weeks apart.",
@@ -470,6 +485,8 @@ export const PROCEDURE_LIBRARY = [
 			/\blaser facial\b/,
 			/\bfull face laser\b/,
 		],
+		// "Laser Skin Tightening" is a heat-based tightening treatment.
+		exclude: [/\btightening\b/],
 		description:
 			"Laser skin resurfacing uses a laser to remove or heat thin layers of skin, prompting new skin to grow. It is used for wrinkles, scars and sun damage; recovery depends on how deep it goes.",
 	},
@@ -546,8 +563,21 @@ export const PROCEDURE_LIBRARY = [
 		id: "skin-lesion-removal",
 		surgical: true,
 		label: "Mole, skin tag or cyst removal",
-		match: [/\bmoles?\b/, /\bskin tags?\b/, /\bcysts?\b/, /\blesions?\b/],
-		exclude: [/\bvascular\b/, /\bkeratosis\b/],
+		// Needs removal wording: "Mole Check", "Acne Cyst Injection" and
+		// "Pigmented Lesion Treatment" are not surgical removals.
+		match: [
+			/\b(moles?|skin tags?|cysts?|lesions?)\b.*\b(removal|remove|excision|excise)\b/,
+			/\b(removal|excision) of .*\b(moles?|skin tags?|cysts?|lesions?)\b/,
+		],
+		exclude: [
+			/\bvascular\b/,
+			/\bkeratosis\b/,
+			/\binjections?\b/,
+			/\blaser\b/,
+			/\bchecks?\b/,
+			/\bscreening\b/,
+			/\bpigment(ed)?\b/,
+		],
 		description:
 			"Removal of a small growth on the skin, such as a mole, skin tag or cyst, usually done in the office with local numbing.",
 	},
@@ -928,6 +958,9 @@ export const PROCEDURE_LIBRARY = [
 			/\bcanthopexy\b/,
 			/\bcanthoplasty\b/,
 		],
+		// "Eyelid Lift with Plasma Pen" or a laser eyelid lift is non-surgical
+		// skin tightening; "Laser Blepharoplasty" is still surgery.
+		exclude: [/\bplasma\b/, /\bpen\b/, /\bfibroblast\b/, /\bthreads?\b/, /^(?!.*\bbleph).*\blaser\b/],
 		description:
 			"Eyelid surgery (blepharoplasty) removes or repositions extra skin and fat on the upper or lower eyelids to reduce drooping or puffiness.",
 	},

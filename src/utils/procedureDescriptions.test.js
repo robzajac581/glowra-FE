@@ -215,6 +215,58 @@ describe("regression round 2: non-surgical look-alikes get no wrong explainer", 
 	});
 });
 
+// Review round 3 of PR #14: more look-alikes.
+describe("regression round 3: look-alikes get no wrong explainer", () => {
+	it.each([
+		// sweat treatments that are not Botox
+		["miraDry Sweat Reduction", null],
+		["Laser Sweat Reduction", null],
+		["Sweat Gland Removal", null],
+		// carbon laser "peel" is not an acid peel
+		["Hollywood Carbon Peel", null],
+		["Carbon Laser Peel", "laser-resurfacing"],
+		// moles, cysts and lesions without removal wording
+		["Pigmented Lesion Treatment", null],
+		["Acne Cyst Injection", null],
+		["Mole Check", null],
+		["Laser Mole Removal", null],
+		// lip surgery is not lip filler
+		["Lip Augmentation Surgery", null],
+		["Lip Implants", null],
+		["Permanent Lip Augmentation", null],
+		["Lip Augmentation with Fat", null],
+		["Fat Transfer to Lips", "fat-transfer"],
+		// less common
+		["Eyelid Lift with Plasma Pen", null],
+		["Laser Eyelid Lift", null],
+		["Laser Skin Tightening", "skin-tightening"],
+		["Hair Removal Cream", null],
+		["Fitzpatrick IV", null],
+		["Skin Type IV Laser", null],
+		// real procedures still match
+		["Botox for Sweating", "hyperhidrosis"],
+		["Hyperhidrosis Botox", "hyperhidrosis"],
+		["Underarm Sweating - Botox", "hyperhidrosis"],
+		["VI Peel", "chemical-peel"],
+		["Glycolic Peel", "chemical-peel"],
+		["Mole Removal", "skin-lesion-removal"],
+		["Cyst Removal", "skin-lesion-removal"],
+		["Skin Tag Removal", "skin-lesion-removal"],
+		["Excision of Lesion", "skin-lesion-removal"],
+		["Lip Filler", "lip-filler"],
+		["Lip Augmentation", "lip-filler"],
+		["Blepharoplasty", "blepharoplasty"],
+		["Laser Blepharoplasty", "blepharoplasty"],
+		["Upper Eyelid Lift", "blepharoplasty"],
+		["IV Vitamin C", "iv-therapy"],
+		["Hangover IV", "iv-therapy"],
+		["Laser Hair Removal", "laser-hair-removal"],
+		["CO2 Laser Resurfacing", "laser-resurfacing"],
+	])("%s -> %s", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+});
+
 describe("getProcedureDescription", () => {
 	it("returns the library label and description", () => {
 		expect(getProcedureDescription("Botox")).toEqual({
