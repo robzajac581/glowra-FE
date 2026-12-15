@@ -35,8 +35,14 @@ const MEMORY_TTL_MS = 5 * 60 * 1000;
 // If a refresh fails, a recent good list is still a better answer than a 503.
 const MAX_STALE_MS = 24 * 60 * 60 * 1000;
 const MAX_LOOKUPS = 2000;
+// After a failed index fetch, wait this long before trying again, so an API
+// outage doesn't turn every clinic hit into a function call and a full
+// /indexable query on the 5-DTU database.
+const RETRY_AFTER_FAILURE_MS = 60 * 1000;
 
 let indexCache = null; // { clinics, fetchedAt }
+let indexFailedAt = 0;
+let indexRefresh = null; // in-flight fetch, shared by concurrent requests
 const lookupCache = new Map(); // id -> { payload, fetchedAt }
 let notFoundHtml = null;
 
@@ -50,19 +56,46 @@ const getJson = async (url, cookie) => {
 	return response.json();
 };
 
+// Fetch the index once; concurrent callers share the same promise. Resolves
+// to true on success, false on failure (never rejects).
+const refreshIndex = (origin, cookie) => {
+	if (!indexRefresh) {
+		indexRefresh = (async () => {
+			try {
+				const payload = await getJson(new URL("/api/clinic-index", origin), cookie);
+				if (!seoIndex.isClinicIndexPayload(payload)) throw new Error("clinic index is malformed");
+				indexCache = { clinics: payload.clinics, fetchedAt: Date.now() };
+				return true;
+			} catch (error) {
+				indexFailedAt = Date.now();
+				console.error(`clinic index unavailable: ${error.message}`);
+				return false;
+			} finally {
+				indexRefresh = null;
+			}
+		})();
+	}
+	return indexRefresh;
+};
+
+const usableStale = (now) => (indexCache && now - indexCache.fetchedAt < MAX_STALE_MS ? indexCache.clinics : null);
+
+/**
+ * The live index, or null (-> 503). Waits for the network only when there is
+ * no usable copy in memory: a stale copy is returned at once while a refresh
+ * runs in the background, and for RETRY_AFTER_FAILURE_MS after a failure no
+ * fetch is made at all.
+ */
 const loadIndex = async (origin, cookie) => {
 	const now = Date.now();
 	if (indexCache && now - indexCache.fetchedAt < MEMORY_TTL_MS) return indexCache.clinics;
-	try {
-		const payload = await getJson(new URL("/api/clinic-index", origin), cookie);
-		if (!seoIndex.isClinicIndexPayload(payload)) throw new Error("clinic index is malformed");
-		indexCache = { clinics: payload.clinics, fetchedAt: now };
-		return indexCache.clinics;
-	} catch (error) {
-		console.error(`clinic index unavailable: ${error.message}`);
-		if (indexCache && now - indexCache.fetchedAt < MAX_STALE_MS) return indexCache.clinics;
-		return null;
+	if (now - indexFailedAt < RETRY_AFTER_FAILURE_MS) return usableStale(now);
+	const stale = usableStale(now);
+	if (stale) {
+		refreshIndex(origin, cookie);
+		return stale;
 	}
+	return (await refreshIndex(origin, cookie)) ? indexCache.clinics : null;
 };
 
 const lookupClinic = async (origin, cookie, clinicId) => {

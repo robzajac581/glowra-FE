@@ -328,6 +328,49 @@ describe("middleware", () => {
 		expect(res.headers.get("x-robots-tag")).toBeNull();
 	});
 
+	test("after a failed index fetch, the next request within 60s makes no fetch", async () => {
+		global.fetch = fetchMock = routes({ "/api/clinic-index": () => jsonResponse({ error: "down" }, 503) });
+		expect((await run("/clinic/glow-med-spa-42")).status).toBe(503);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect((await run("/clinic/glow-med-spa-42")).status).toBe(503);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	test("retries the index once the 60s backoff has passed", async () => {
+		const now = jest.spyOn(Date, "now").mockReturnValue(1000000);
+		global.fetch = fetchMock = routes({ "/api/clinic-index": () => jsonResponse({ error: "down" }, 503) });
+		await run("/clinic/glow-med-spa-42");
+		now.mockReturnValue(1000000 + 61 * 1000);
+		global.fetch = fetchMock = routes({ "/api/clinic-index": () => jsonResponse(indexBody) });
+		expect(await run("/clinic/glow-med-spa-42")).toBeUndefined();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		now.mockRestore();
+	});
+
+	test("a stale copy is served at once while a refresh runs, and kept during the backoff", async () => {
+		const now = jest.spyOn(Date, "now").mockReturnValue(1000000);
+		global.fetch = routes({ "/api/clinic-index": () => jsonResponse(indexBody) });
+		expect(await run("/clinic/glow-med-spa-42")).toBeUndefined();
+
+		// Past the 5-minute memory TTL; the refresh hangs, then fails.
+		now.mockReturnValue(1000000 + 6 * 60 * 1000);
+		let fail;
+		global.fetch = fetchMock = jest.fn(
+			() => new Promise((resolve) => {
+				fail = () => resolve(jsonResponse({ error: "down" }, 503));
+			})
+		);
+		expect(await run("/clinic/glow-med-spa-42")).toBeUndefined();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		fail();
+		await new Promise((r) => setTimeout(r, 0));
+
+		// Within the backoff: stale copy, no fetch.
+		expect(await run("/clinic/glow-med-spa-42")).toBeUndefined();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		now.mockRestore();
+	});
+
 	test("the index is cached in memory between requests", async () => {
 		global.fetch = fetchMock = routes({ "/api/clinic-index": () => jsonResponse(indexBody) });
 		await run("/clinic/glow-med-spa-42");
