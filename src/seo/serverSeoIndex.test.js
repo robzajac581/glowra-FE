@@ -250,6 +250,18 @@ describe("middleware", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
+	test("vercel.json is valid and routes /sitemap.xml to the function before static files", () => {
+		const fs = require("fs");
+		const path = require("path");
+		const { routes } = JSON.parse(fs.readFileSync(path.join(__dirname, "../../vercel.json"), "utf8"));
+		const sitemap = routes.findIndex((r) => r.dest === "/api/sitemap");
+		const filesystem = routes.findIndex((r) => r.handle === "filesystem");
+		expect(sitemap).toBeGreaterThanOrEqual(0);
+		expect(sitemap).toBeLessThan(filesystem);
+		expect(new RegExp(`^${routes[sitemap].src}$`).test("/sitemap.xml")).toBe(true);
+		expect(new RegExp(`^${routes[sitemap].src}$`).test("/sitemapXxml")).toBe(false);
+	});
+
 	test("matcher covers every clinic page", () => {
 		const { config } = require("../../middleware");
 		expect(config.matcher).toEqual(["/clinic/:param", "/clinic/:param/"]);
