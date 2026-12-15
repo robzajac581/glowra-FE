@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { procedure } from "../../../components/Icons";
+import ProcedureInfo from "../../../components/ProcedureInfo";
 import { formatClinicLocationDisplay } from "../../../utils/addressUtils";
 import { formatClinicPriceEstimate } from "../../../utils/clinicPriceDisplay";
 import { formatProcedureDisplayName } from "../../../utils/procedureDisplayName";
@@ -208,20 +209,31 @@ const SearchResultCard = ({ clinic, searchQuery }) => {
 								const procId = proc.id || proc.procedureId;
 								// Use name+category instead of ID for matching since IDs differ between endpoints
 								const procName = proc.procedureName || proc.name;
+								const displayName = formatProcedureDisplayName(procName);
+								// GLO-131: the row link is a full-row overlay so the
+								// procedure info button can sit beside the name without
+								// nesting a button inside a link.
 								return (
-								<Link
+								<div
 									key={procId}
-									to={`${clinicUrl}?openCategory=${encodeURIComponent(proc.category)}&procedureName=${encodeURIComponent(procName)}&autoAdd=true`}
-									className="flex justify-between items-center text-xs hover:bg-gray-50 p-1.5 rounded transition-colors group/proc"
-									onClick={(e) => e.stopPropagation()}
+									className="relative flex justify-between items-center text-xs hover:bg-gray-50 p-1.5 rounded transition-colors group/proc"
 								>
-									<span className="font-medium text-gray-800 group-hover/proc:text-primary truncate flex-1 pr-2 normal-case">
-										{formatProcedureDisplayName(proc.procedureName || proc.name)}
+									<Link
+										to={`${clinicUrl}?openCategory=${encodeURIComponent(proc.category)}&procedureName=${encodeURIComponent(procName)}&autoAdd=true`}
+										className="absolute inset-0 rounded"
+										aria-label={`${displayName}, ${formatClinicPriceEstimate(proc.price)}`}
+										onClick={(e) => e.stopPropagation()}
+									/>
+									<span className="flex items-center flex-1 min-w-0 pr-2">
+										<span className="font-medium text-gray-800 group-hover/proc:text-primary truncate normal-case">
+											{displayName}
+										</span>
+										<ProcedureInfo name={procName} className="relative z-[1] ml-0.5" />
 									</span>
 									<span className="text-primary font-bold whitespace-nowrap">
 										{formatClinicPriceEstimate(proc.price)}
 									</span>
-								</Link>
+								</div>
 							);
 							})
 						) : (
