@@ -27,3 +27,6 @@ yarn-error.log*
 /build-e2e
 /test-results
 /playwright-report
+
+# Sitemap base entries, written at build (GLO-135)
+/public/sitemap-base.json

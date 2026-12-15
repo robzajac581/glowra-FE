@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 const fs = require("fs");
 const path = require("path");
-const { buildSitemapEntries, renderSitemapXml } = require("./lib/sitemap");
+const { buildSitemapEntries } = require("./lib/sitemap");
 
 const ROOT = path.join(__dirname, "..");
 const BLOG_JSON_PATH = path.join(ROOT, "src", "generated", "blog-content.json");
 const PUBLIC_DIR = path.join(ROOT, "public");
-const SITEMAP_PATH = path.join(PUBLIC_DIR, "sitemap.xml");
+const SITEMAP_BASE_PATH = path.join(PUBLIC_DIR, "sitemap-base.json");
 const ROBOTS_PATH = path.join(PUBLIC_DIR, "robots.txt");
 
 const defaultSiteUrl = "https://www.glowra.com";
@@ -21,16 +21,18 @@ const readBlogPosts = () => {
 };
 
 /**
- * Write a sitemap with the core pages, every blog post and the given clinics
- * (only those meeting the complete-data bar are listed; see lib/sitemap.js).
+ * Write public/sitemap-base.json (CRA copies it to build/): the core pages and
+ * every blog post, which only change on deploy. /sitemap.xml itself is built
+ * at request time by api/sitemap.js, which adds the live complete-data
+ * clinics to these entries (GLO-135).
  *
- * @param {{ outPath?: string, clinics?: object[] }} options
- * @returns {number} number of URLs written
+ * @param {{ outPath?: string }} options
+ * @returns {number} number of base entries written
  */
-const writeSitemap = ({ outPath = SITEMAP_PATH, clinics = [] } = {}) => {
-	const entries = buildSitemapEntries({ siteUrl, blogPosts: readBlogPosts(), clinics });
+const writeSitemapBase = ({ outPath = SITEMAP_BASE_PATH } = {}) => {
+	const entries = buildSitemapEntries({ siteUrl, blogPosts: readBlogPosts(), clinics: [] });
 	fs.mkdirSync(path.dirname(outPath), { recursive: true });
-	fs.writeFileSync(outPath, renderSitemapXml(entries), "utf8");
+	fs.writeFileSync(outPath, JSON.stringify({ siteUrl, entries }), "utf8");
 	return entries.length;
 };
 
@@ -65,19 +67,16 @@ Sitemap: ${baseUrl}/sitemap.xml
 `;
 };
 
-// Runs before the CRA build (scripts/build.js): writes the fallback sitemap
-// (core pages + blog, no clinics) into public/, which CRA copies to build/.
-// After the build, scripts/prerender-clinics.js overwrites build/sitemap.xml
-// with the complete-data clinics added. If the API is unreachable then, this
-// fallback is what gets deployed (GLO-100).
+// Runs before the CRA build (scripts/build.js): writes the sitemap base
+// entries and robots.txt into public/, which CRA copies to build/.
 const run = () => {
-	const count = writeSitemap();
+	const count = writeSitemapBase();
 	fs.writeFileSync(ROBOTS_PATH, buildRobots(siteUrl), "utf8");
-	console.log(`Generated fallback sitemap with ${count} URL(s) (clinics are added after the build)`);
+	console.log(`Generated sitemap base with ${count} URL(s) (clinics are added live by api/sitemap.js)`);
 };
 
 if (require.main === module) {
 	run();
 }
 
-module.exports = { writeSitemap };
+module.exports = { writeSitemapBase };

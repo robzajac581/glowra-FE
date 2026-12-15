@@ -122,56 +122,36 @@ it("writes the clinic's title, description, canonical and JSON-LD into the head"
 	expect(JSON.stringify(schema)).not.toContain("photos/proxy");
 });
 
-describe("noindex for thin clinics (GLO-100)", () => {
+// GLO-135: noindex is decided on the server (middleware.js) from the live
+// sitemap rule. The page itself never adds a robots meta, so neither a thin
+// clinic nor a failed API call in the browser can hide a page on its own.
+describe("no client-side noindex (GLO-135)", () => {
 	const robots = () => document.head.querySelector('meta[name="robots"]');
-	const THREE_PRICED = {
-		...PROCEDURES,
-		Lips: { categoryId: 3, procedures: [{ id: 4, name: "Lip Filler", price: 650 }] },
-	};
-	const mockFetch = ({ procedures = THREE_PRICED, photos = PHOTOS, clinic = CLINIC, photosOk = true } = {}) => {
+	const mockFetch = ({ procedures = PROCEDURES, photos = PHOTOS, clinic = CLINIC, failAll = false } = {}) => {
 		global.fetch = jest.fn((url) => {
+			if (failAll) return Promise.resolve({ ok: false, status: 500 });
 			if (url.endsWith("/procedures")) return json(procedures);
 			if (url.endsWith("/providers")) return json({ providers: [] });
-			if (url.endsWith("/photos")) return photosOk ? json(photos) : Promise.resolve({ ok: false });
+			if (url.endsWith("/photos")) return json(photos);
 			return json(clinic);
 		});
 	};
-	// Helmet leaves the last title behind between tests, so clear it: the
-	// title then only matches once this render's data (clinic, procedures and
-	// photos, set in one batch) has loaded.
+	// Helmet leaves the last title behind between tests, so clear it.
 	beforeEach(() => {
 		document.title = "";
 	});
-	const settled = () => waitFor(() => expect(document.title).toMatch(/Glow Med Spa/));
 
-	it("adds noindex when the clinic has fewer than 3 priced procedures", async () => {
-		mockFetch({ procedures: PROCEDURES });
+	it("adds no robots meta for a thin clinic", async () => {
+		mockFetch({ photos: { photos: [] }, clinic: { ...CLINIC, rating: 0 } });
 		renderAt("/clinic/glow-med-spa-42");
-		await waitFor(() => expect(robots() && robots().getAttribute("content")).toBe("noindex"));
-	});
-
-	it("adds noindex when the clinic has no photo or no rating", async () => {
-		mockFetch({ photos: { photos: [] } });
-		const first = renderAt("/clinic/glow-med-spa-42");
-		await waitFor(() => expect(robots() && robots().getAttribute("content")).toBe("noindex"));
-		first.unmount();
-
-		mockFetch({ clinic: { ...CLINIC, rating: 0 } });
-		renderAt("/clinic/glow-med-spa-42");
-		await waitFor(() => expect(robots() && robots().getAttribute("content")).toBe("noindex"));
-	});
-
-	it("leaves a complete-data clinic indexable", async () => {
-		mockFetch();
-		renderAt("/clinic/glow-med-spa-42");
-		await settled();
+		await waitFor(() => expect(document.title).toMatch(/Glow Med Spa/));
 		expect(robots()).toBeNull();
 	});
 
-	it("does not guess noindex when /photos failed", async () => {
-		mockFetch({ photosOk: false });
+	it("adds no robots meta when the API calls fail", async () => {
+		mockFetch({ failAll: true });
 		renderAt("/clinic/glow-med-spa-42");
-		await settled();
+		await waitFor(() => expect(document.body.textContent).toMatch(/Failed to load clinic data/));
 		expect(robots()).toBeNull();
 	});
 });
