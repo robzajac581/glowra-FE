@@ -36,7 +36,12 @@ export const PROCEDURE_GROUP_FALLBACKS = {
 // Toxin-for-sweating names belong to the hyperhidrosis entry; if that entry
 // is vetoed (e.g. "Laser sweat reduction"), show nothing rather than the
 // wrinkle text.
-const SWEAT_NAMES = [/\bsweat/, /\bhyperhidrosis\b/];
+// Toxin in the underarms, palms or soles is a sweating treatment
+// ("Underarm Botox", "Axillary Botox"), never the face-wrinkle text.
+const SWEAT_AREA =
+	"(under ?arms?|axill(a|ae|ary)|arm ?pits?|palms?(?! (beach|springs|desert))|palmar|plantar|soles?)";
+const TOXIN_WORDS = "(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)";
+const SWEAT_NAMES = [/\bsweat/, /\bhyperhidrosis\b/, new RegExp(`\\b${SWEAT_AREA}\\b`)];
 
 export const PROCEDURE_LIBRARY = [
 	// ── Neurotoxins ─────────────────────────────────────────────────────────
@@ -122,6 +127,8 @@ export const PROCEDURE_LIBRARY = [
 			/\bhyperhidrosis\b/,
 			/\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b.*\bsweat/,
 			/\bsweat.*\b(botox|tox|neurotoxin|botulinum|dysport|xeomin|jeuveau|daxxify)\b/,
+			new RegExp(`\\b${TOXIN_WORDS}\\b.*\\b${SWEAT_AREA}\\b`),
+			new RegExp(`\\b${SWEAT_AREA}\\b.*\\b${TOXIN_WORDS}\\b`),
 		],
 		// miraDry, lasers and sweat-gland removal are other treatments. "Gland"
 		// and "removal" only veto when no toxin word is present, so "Botox
@@ -396,6 +403,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "hydrafacial",
 		label: "HydraFacial",
+		supersedes: ["facial"],
 		match: [/\bhydra ?facial\b/],
 		description:
 			"A HydraFacial uses a machine to cleanse, exfoliate and gently suction out pores, then apply hydrating serums. There is usually no downtime.",
@@ -410,6 +418,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "dermaplaning",
 		label: "Dermaplaning",
+		supersedes: ["facial"],
 		match: [/\bdermaplan/],
 		description:
 			"Dermaplaning uses a small blade to gently scrape off dead skin cells and fine facial hair, leaving the skin smoother.",
@@ -424,6 +433,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "chemical-peel",
 		label: "Chemical peel",
+		supersedes: ["facial"],
 		match: [/\bpeels?\b/, /\bpell\b/, /\bglycolic\b/, /\bjessner\b/, /\btca\b/, /\bphenol\b/],
 		// "Hollywood Carbon Peel" is a laser treatment, not an acid peel.
 		exclude: [/\bpeel off\b/, /\bcarbon\b/, /\bhollywood\b/],
@@ -477,6 +487,9 @@ export const PROCEDURE_LIBRARY = [
 			/\bbroad ?band light\b/,
 			/\bbbl\b.*\b(photo|forever|hero|face|therapy|laser|pulsed|light|series)/,
 			/\b(forever \w+|hero|laser|photo)\b.*\bbbl\b/,
+			// BroadBand Light by skin area ("BBL Neck", "Face BBL").
+			/\bbbl\b.*\b(neck|chest|decollete|hands?)\b/,
+			/\b(face|facial|neck|chest|decollete|hands?)\b.*\bbbl\b/,
 			/\bphotorejuvenation\b/,
 		],
 		exclude: [/\bbrazilian\b/, /\bbutt(ock)?s?\b/, /\bfat\b/, /\blipo/],
@@ -579,6 +592,7 @@ export const PROCEDURE_LIBRARY = [
 	{
 		id: "led-therapy",
 		label: "LED light therapy",
+		supersedes: ["facial"],
 		match: [/\bled (light|therapy|facial|mask)\b/, /\b(red|blue) light\b/, /\bcelluma\b/],
 		description:
 			"LED light therapy shines specific colors of light, such as red or blue, on the skin as a gentle, painless treatment.",
@@ -861,7 +875,13 @@ export const PROCEDURE_LIBRARY = [
 			/\bbuttock enhancement with fat/,
 			/\bbrazilian butt\b/,
 		],
-		exclude: [/\bliquid bbl\b/],
+		// "BBL" with a face/neck/chest/hands area is BroadBand Light, not the
+		// butt lift; if the light entry is vetoed too, show nothing. A lipo or
+		// fat word keeps it surgical ("BBL with neck lipo").
+		exclude: [
+			/\bliquid bbl\b/,
+			/^(?!.*\b(lipo\w*|fat)\b).*\b(face|facial|neck|chest|decollete|hands?)\b/,
+		],
 		description:
 			"A Brazilian butt lift (BBL) uses liposuction to remove fat from areas like the abdomen or flanks, then injects some of it into the buttocks to add volume and shape.",
 	},

@@ -315,6 +315,40 @@ describe("regression round 4: eyelid, combos, toxin for sweat, implant removal",
 	});
 });
 
+describe("regression round 5: underarm toxin, BroadBand Light by area, facial add-ons", () => {
+	it.each([
+		["Underarm Botox", "hyperhidrosis"],
+		["Axillary Botox", "hyperhidrosis"],
+		["Botox Underarms", "hyperhidrosis"],
+		["Palm Botox", "hyperhidrosis"],
+	])("toxin in a sweating area: %s -> %s, never the wrinkle text", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+
+	it.each([
+		["BBL Neck", "ipl"],
+		["Face BBL", "ipl"],
+		["BBL Chest", "ipl"],
+		["Hands BBL", "ipl"],
+	])("BroadBand Light by area: %s -> %s, never the butt lift", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+
+	it("still reads a plain or lipo BBL as the butt lift", () => {
+		expect(idFor("BBL")).toBe("brazilian-butt-lift");
+		expect(idFor("BBL with neck lipo")).toBe("brazilian-butt-lift");
+	});
+
+	it.each([
+		["LED Facial", "led-therapy"],
+		["Dermaplaning Facial", "dermaplaning"],
+		["Chemical Peel Facial", "chemical-peel"],
+		["Hydra Facial", "hydrafacial"],
+	])("a named facial keeps its own explainer: %s -> %s", (name, id) => {
+		expect(idFor(name)).toBe(id);
+	});
+});
+
 describe("getProcedureDescription", () => {
 	it("returns the library label and description", () => {
 		expect(getProcedureDescription("Botox")).toEqual({
