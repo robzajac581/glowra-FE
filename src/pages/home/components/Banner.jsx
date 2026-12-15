@@ -106,7 +106,7 @@ const Banner = () => {
 							</div>
 						</div>
 						<button type="submit" className="submit-btn-1">
-							Search {icons.searchicon2}
+							Search Now {icons.searchicon2}
 						</button>
 					</div>
 				</form>
