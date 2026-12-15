@@ -17,7 +17,6 @@ import { captureEvent } from "../../config/analytics";
 import { SITE_URL } from "../../config/site";
 import { clinicSeo, normalizeClinicFromApi, safeJson } from "../../seo/clinicSeo";
 import { clinicPath, parseClinicId } from "../../seo/clinicSlug";
-import { isCompleteDataClinic } from "../../seo/completeData";
 
 const Clinic = () => {
 	// The route param is "{slug}-{id}" or a bare id (GLO-101). Only the id is
@@ -34,8 +33,6 @@ const Clinic = () => {
 	const [consultMessage, setConsultMessage] = useState(null);
 	const [procedures, setProcedures] = useState({});
 	const [photos, setPhotos] = useState([]);
-	// False when /photos failed, so the photo count is unknown (see noindex).
-	const [photosLoaded, setPhotosLoaded] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(null);
 
@@ -45,18 +42,9 @@ const Clinic = () => {
 		[clinicInfo, procedures]
 	);
 
-	// Thin clinics (below the complete-data bar) are noindex until complete,
-	// and are left out of the sitemap (GLO-100). If /photos failed we can't
-	// tell, so we don't add noindex on a guess.
-	const isThinClinic = useMemo(() => {
-		if (!clinicInfo || !photosLoaded) return false;
-		const normalized = normalizeClinicFromApi(clinicInfo, procedures);
-		return !isCompleteDataClinic({
-			procedures: normalized.procedures,
-			rating: normalized.rating,
-			photoCount: photos.length,
-		});
-	}, [clinicInfo, procedures, photos, photosLoaded]);
+	// No robots meta here: noindex is decided on the server from the live
+	// sitemap rule (middleware.js, GLO-135), never from what the browser
+	// managed to fetch.
 
 	// Client-side fallback for the 301 in middleware.js: a numeric, old or
 	// wrong slug URL is replaced with the current slug URL, keeping ?query and
@@ -138,7 +126,6 @@ const Clinic = () => {
 				setConsultMessage(providersData.message || null);
 				setProcedures(proceduresData);
 				setPhotos(photosData.photos || []);
-				setPhotosLoaded(photosResponse.ok);
 
 				captureEvent('clinic_viewed', {
 					clinic_id: clinicId,
@@ -177,9 +164,6 @@ const Clinic = () => {
 	if (error) {
 		return (
 			<Layout>
-				<Helmet>
-					<meta name="robots" content="noindex" />
-				</Helmet>
 				<section className="py-10">
 					<div className="container">
 						<div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded relative" role="alert">
@@ -206,11 +190,6 @@ const Clinic = () => {
 					<meta property="og:site_name" content="Glowra" />
 					<meta name="twitter:card" content="summary" />
 					<script type="application/ld+json">{safeJson(seo.schema)}</script>
-				</Helmet>
-			)}
-			{isThinClinic && (
-				<Helmet>
-					<meta name="robots" content="noindex" />
 				</Helmet>
 			)}
 			<section 

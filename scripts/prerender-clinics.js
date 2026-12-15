@@ -13,20 +13,15 @@
  * URLs, and JSON-LD never names a URL on the photo proxy, because each proxied
  * photo can be a paid Google call (see src/seo/clinicSeo.js, GLO-99).
  *
- * It also writes build/clinic-redirects.json ({ [clinicId]: "/clinic/slug-id" })
- * for the same clinics. middleware.js reads it to answer the old numeric
- * /clinic/:id URLs with a 301 (GLO-101). Clinics not in the file fall through
- * to the SPA, which redirects client-side.
- *
- * It then rewrites build/sitemap.xml (GLO-100): core pages + blog posts + the
- * clinics from the same response that meet the complete-data bar, with each
- * clinic's updatedAt as lastmod. No extra request.
+ * Since GLO-135 this is only about page content. Which clinics are indexable,
+ * the 301s from old URLs, noindex and /sitemap.xml are all decided at request
+ * time from live data (middleware.js, api/clinic-index.js, api/sitemap.js),
+ * so a page prerendered here that later turns thin is served with noindex.
  *
  * Unlike the blog prerender, a failure here does NOT fail the build: if the
  * API is down, slow (Render cold start), or doesn't have the endpoint yet,
- * the build logs a warning, the clinic pages stay client-rendered, as they
- * were before, and build/sitemap.xml stays the fallback written before the
- * build by scripts/generate-sitemap.js (core pages + blog, no clinics). Set PRERENDER_CLINICS=false to skip it on purpose.
+ * the build logs a warning and the clinic pages stay client-rendered. Set
+ * PRERENDER_CLINICS=false to skip it on purpose.
  */
 const fs = require("fs");
 const path = require("path");
@@ -35,14 +30,11 @@ process.env.NODE_ENV = process.env.NODE_ENV || "production";
 require("./load-env.js");
 
 const { isValidClinic, renderClinic, fillTemplate, clinicOutputPath } = require("./lib/clinic-prerender");
-const { writeSitemap } = require("./generate-sitemap");
 const { isCompleteDataClinic } = require("../src/seo/completeData");
 
 const ROOT = path.join(__dirname, "..");
 const BUILD_DIR = path.join(ROOT, "build");
 const TEMPLATE_PATH = path.join(BUILD_DIR, "index.html");
-const REDIRECTS_PATH = path.join(BUILD_DIR, "clinic-redirects.json");
-const SITEMAP_PATH = path.join(BUILD_DIR, "sitemap.xml");
 const SITE_URL = (process.env.REACT_APP_SITE_URL || "https://www.glowra.com").trim().replace(/\/+$/, "");
 const API_BASE_URL = (process.env.REACT_APP_API_URL || "http://localhost:3001").trim().replace(/\/+$/, "");
 const ENDPOINT = `${API_BASE_URL}/api/clinics/indexable`;
@@ -51,7 +43,7 @@ const TIMEOUT_MS = Number(process.env.PRERENDER_CLINICS_TIMEOUT_MS) || 90000;
 
 const skip = (reason) => {
 	console.warn(
-		`WARNING: clinic prerender skipped: ${reason}. Clinic pages stay client-rendered and /clinic/:id redirects client-side.`
+		`WARNING: clinic prerender skipped: ${reason}. Clinic pages stay client-rendered.`
 	);
 	process.exit(0);
 };
@@ -84,7 +76,6 @@ const run = async () => {
 	const template = fs.readFileSync(TEMPLATE_PATH, "utf8");
 	const clinics = await fetchClinics();
 
-	const redirects = {};
 	let written = 0;
 	let invalid = 0;
 	let thin = 0;
@@ -94,9 +85,8 @@ const run = async () => {
 			continue;
 		}
 		// The API applies the bar in SQL; re-check it with the same predicate
-		// the sitemap uses (e.g. a 0.0 rating), so every prerendered, indexable
-		// page is also in the sitemap. Skipped clinics stay client-rendered,
-		// where Clinic.jsx marks them noindex (GLO-100).
+		// the live sitemap uses (e.g. a 0.0 rating). Skipped clinics stay
+		// client-rendered; middleware.js serves them with noindex (GLO-135).
 		if (!isCompleteDataClinic(clinic)) {
 			thin += 1;
 			continue;
@@ -114,22 +104,12 @@ const run = async () => {
 		const outDir = path.join(BUILD_DIR, outPath);
 		fs.mkdirSync(outDir, { recursive: true });
 		fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
-		redirects[clinic.clinicId] = `/${outPath}`;
 		written += 1;
 	}
-	fs.writeFileSync(REDIRECTS_PATH, JSON.stringify(redirects), "utf8");
 
 	if (invalid) console.warn(`WARNING: clinic prerender skipped ${invalid} malformed clinic record(s)`);
 	if (thin) console.warn(`WARNING: clinic prerender skipped ${thin} clinic(s) below the complete-data bar`);
 	console.log(`Prerendered ${written} clinic page(s) from ${ENDPOINT}`);
-
-	try {
-		const urls = writeSitemap({ outPath: SITEMAP_PATH, clinics });
-		console.log(`Wrote ${SITEMAP_PATH} with ${urls} URL(s), including complete-data clinics`);
-	} catch (error) {
-		// The fallback sitemap written before the build is still in build/.
-		console.warn(`WARNING: sitemap with clinics not written: ${error.message}. Fallback sitemap kept.`);
-	}
 };
 
 run().catch((error) => skip(`unexpected error: ${error.message}`));

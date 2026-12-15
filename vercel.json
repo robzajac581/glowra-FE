@@ -12,6 +12,7 @@
       "headers": { "content-type": "text/plain; charset=utf-8" },
       "continue": true
     },
+    { "src": "/sitemap\\.xml", "dest": "/api/sitemap" },
     { "handle": "filesystem" },
     { "src": "/(search|about-us|list-your-clinic)/?", "dest": "/index.html" },
     { "src": "/clinic/[^/]+/?", "dest": "/index.html" },
