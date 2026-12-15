@@ -26,6 +26,16 @@ const CACHE_OK = "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400
 const CACHE_NONE = "no-store";
 const RETRY_AFTER_SECONDS = 120;
 
+// ClinicID is a SQL int. A larger id cannot exist (and search-api answers it
+// with a 500 or 400), so it is treated as "no id": a 404, not a lookup.
+const MAX_CLINIC_ID = 2147483647;
+
+/** The clinic id in a /clinic/:param segment, or null if none or out of range. */
+const toLookupId = (param) => {
+	const id = parseClinicId(String(param || ""));
+	return id !== null && id <= MAX_CLINIC_ID ? id : null;
+};
+
 const trimSlash = (value) => String(value || "").trim().replace(/\/+$/, "");
 
 /**
@@ -43,13 +53,18 @@ const buildClinicIndex = (clinics) => {
 	return index;
 };
 
-/** True for a well-formed { clinics: { id: { path } } } payload. */
+/**
+ * True for a well-formed { clinics: { id: { path } } } payload with at least
+ * one clinic. An empty list is never trusted: it would noindex (and drop from
+ * the sitemap) every clinic, so it counts as "unavailable" instead.
+ */
 const isClinicIndexPayload = (payload) =>
 	Boolean(payload) &&
 	typeof payload === "object" &&
 	Boolean(payload.clinics) &&
 	typeof payload.clinics === "object" &&
-	!Array.isArray(payload.clinics);
+	!Array.isArray(payload.clinics) &&
+	Object.keys(payload.clinics).length > 0;
 
 const unavailable = (message) => ({
 	status: 503,
@@ -87,6 +102,8 @@ const handleClinicIndex = async ({ apiBaseUrl, fetchImpl, timeoutMs }) => {
 	}
 	if (!data || !Array.isArray(data.clinics)) return unavailable("search API returned no clinics array");
 	const clinics = buildClinicIndex(data.clinics);
+	// Never publish an empty list: see isClinicIndexPayload.
+	if (Object.keys(clinics).length === 0) return unavailable("search API returned no indexable clinics");
 	return {
 		status: 200,
 		headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": CACHE_OK },
@@ -104,12 +121,12 @@ const handleClinicIndex = async ({ apiBaseUrl, fetchImpl, timeoutMs }) => {
  * else is a 503 that is never cached.
  */
 const handleClinicExists = async ({ apiBaseUrl, fetchImpl, clinicId, timeoutMs }) => {
-	const id = parseClinicId(String(clinicId || ""));
+	const id = toLookupId(clinicId);
 	if (id === null || String(id) !== String(clinicId)) {
 		return {
 			status: 400,
 			headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": CACHE_NONE },
-			body: JSON.stringify({ error: "id must be a positive integer" }),
+			body: JSON.stringify({ error: `id must be an integer from 1 to ${MAX_CLINIC_ID}` }),
 		};
 	}
 	let response;
@@ -187,7 +204,7 @@ const handleSitemap = async ({ origin, fetchImpl, headers, timeoutMs }) => {
 /** "/clinic/glow-med-spa-42" or "/clinic/42/" -> 42; anything else -> null. */
 const clinicIdFromPath = (pathname) => {
 	const match = typeof pathname === "string" ? pathname.match(/^\/clinic\/([^/]+)\/?$/) : null;
-	return match ? parseClinicId(match[1]) : null;
+	return match ? toLookupId(match[1]) : null;
 };
 
 /**
@@ -197,7 +214,7 @@ const clinicIdFromPath = (pathname) => {
  * @returns {{ action: "notFound" } |
  *           { action: "unavailable" } |
  *           { action: "index" } |
- *           { action: "redirect", location: string } |
+ *           { action: "redirect", location: string, permanent: boolean } |
  *           { action: "lookup", clinicId: number }}
  *   "lookup": not indexable; ask whether the clinic exists (noindex vs 404).
  */
@@ -208,7 +225,12 @@ const decideClinicPage = (pathname, index) => {
 	const entry = index[String(clinicId)];
 	if (!entry || typeof entry.path !== "string") return { action: "lookup", clinicId };
 	if (entry.path !== pathname && /^\/clinic\/[a-z0-9-]+-\d+$/.test(entry.path)) {
-		return { action: "redirect", location: entry.path };
+		// Only the bare numeric URL redirects permanently: it never changes.
+		// A slug mismatch is temporary, because the index can be up to an hour
+		// (or a day, while stale) behind a rename; a cached 301 from the new
+		// slug to the old one would loop once the index catches up.
+		const permanent = /^\/clinic\/\d+\/?$/.test(pathname);
+		return { action: "redirect", location: entry.path, permanent };
 	}
 	return { action: "index" };
 };
@@ -226,6 +248,7 @@ module.exports = {
 	CACHE_OK,
 	CACHE_NONE,
 	RETRY_AFTER_SECONDS,
+	MAX_CLINIC_ID,
 	buildClinicIndex,
 	isClinicIndexPayload,
 	handleClinicIndex,

@@ -9,10 +9,12 @@
  *
  * For every /clinic/:param request (see config.matcher):
  *   - indexable, canonical path  -> pass through (prerendered HTML or the SPA)
- *   - indexable, other path      -> 301 to /clinic/{slug}-{id} (old numeric
- *                                   URLs, renamed clinics)
+ *   - indexable, other path      -> redirect to /clinic/{slug}-{id}: 301 for
+ *                                   old numeric URLs, 302 (uncached) for a
+ *                                   renamed clinic's old slug
  *   - exists but fails the rule  -> pass through with X-Robots-Tag: noindex
- *   - no such clinic / bad id    -> 404 with the site's 404 page
+ *   - no such clinic / bad id    -> 404 with the site's 404 page (also ids
+ *                                   beyond SQL int range)
  *   - list or lookup unavailable -> 503 + Retry-After, never noindex
  *
  * Inputs come from this same deployment over HTTP, CDN-cached for an hour
@@ -68,7 +70,14 @@ const lookupClinic = async (origin, cookie, clinicId) => {
 	const cached = lookupCache.get(clinicId);
 	if (cached && now - cached.fetchedAt < MEMORY_TTL_MS) return cached.payload;
 	try {
-		const payload = await getJson(new URL(`/api/clinic-exists?id=${clinicId}`, origin), cookie);
+		const url = new URL(`/api/clinic-exists?id=${clinicId}`, origin);
+		const headers = { Accept: "application/json" };
+		if (cookie) headers.Cookie = cookie;
+		const response = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+		// 400 means the id can't be a clinic: a 404, not an outage.
+		if (response.status === 400) return { clinicId, exists: false };
+		if (!response.ok) throw new Error(`${url.pathname} HTTP ${response.status}`);
+		const payload = await response.json();
 		if (lookupCache.size >= MAX_LOOKUPS) lookupCache.clear();
 		lookupCache.set(clinicId, { payload, fetchedAt: now });
 		return payload;
@@ -133,7 +142,14 @@ export default async function middleware(request) {
 			return undefined;
 		case "redirect":
 			url.pathname = decision.location;
-			return Response.redirect(url.toString(), 301);
+			// 301 only for bare numeric URLs; slug changes are 302 and uncached
+			// (see decideClinicPage).
+			return new Response(null, {
+				status: decision.permanent ? 301 : 302,
+				headers: decision.permanent
+					? { Location: url.toString() }
+					: { Location: url.toString(), "Cache-Control": seoIndex.CACHE_NONE },
+			});
 		case "noindex":
 			return continueWithHeaders({ "X-Robots-Tag": "noindex" });
 		case "notFound":

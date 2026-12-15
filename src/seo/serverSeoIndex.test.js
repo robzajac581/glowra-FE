@@ -54,6 +54,8 @@ describe("handleClinicIndex", () => {
 		["HTTP 500", async () => jsonResponse({ error: "x" }, 500)],
 		["network error", async () => { throw new TypeError("fetch failed"); }],
 		["no clinics array", async () => jsonResponse({ nope: true })],
+		["empty clinics array", async () => jsonResponse({ clinics: [] })],
+		["no clinic passes the rule", async () => jsonResponse({ clinics: [THIN] })],
 	])("API failure (%s) is an uncached 503 with Retry-After", async (_, fetchImpl) => {
 		const result = await seoIndex.handleClinicIndex({ apiBaseUrl: "https://api.example", fetchImpl });
 		expect(result.status).toBe(503);
@@ -88,6 +90,21 @@ describe("handleClinicExists", () => {
 		expect(result.status).toBe(503);
 	});
 
+	test("rejects an id beyond SQL int range without calling the API", async () => {
+		const fetchImpl = jest.fn();
+		for (const id of ["2147483648", "99999999999", "99999999999999999999"]) {
+			const result = await seoIndex.handleClinicExists({ apiBaseUrl: "x", clinicId: id, fetchImpl });
+			expect(result.status).toBe(400);
+		}
+		const max = await seoIndex.handleClinicExists({
+			apiBaseUrl: "https://api.example",
+			clinicId: "2147483647",
+			fetchImpl: async () => jsonResponse({ error: "Clinic not found" }, 404),
+		});
+		expect(JSON.parse(max.body)).toEqual({ clinicId: 2147483647, exists: false });
+		expect(fetchImpl).not.toHaveBeenCalled();
+	});
+
 	test("rejects a non-integer id without calling the API", async () => {
 		const fetchImpl = jest.fn();
 		const result = await seoIndex.handleClinicExists({ apiBaseUrl: "x", clinicId: "7 OR 1=1", fetchImpl });
@@ -103,9 +120,23 @@ describe("decideClinicPage / decideAfterLookup", () => {
 		expect(seoIndex.decideClinicPage("/clinic/glow-med-spa-42", index)).toEqual({ action: "index" });
 	});
 
-	test("numeric, renamed or trailing-slash paths 301 to the canonical path", () => {
-		["/clinic/42", "/clinic/old-name-42", "/clinic/glow-med-spa-42/"].forEach((p) =>
-			expect(seoIndex.decideClinicPage(p, index)).toEqual({ action: "redirect", location: "/clinic/glow-med-spa-42" })
+	test("bare numeric paths redirect permanently", () => {
+		["/clinic/42", "/clinic/42/", "/clinic/042"].forEach((p) =>
+			expect(seoIndex.decideClinicPage(p, index)).toEqual({
+				action: "redirect",
+				location: "/clinic/glow-med-spa-42",
+				permanent: true,
+			})
+		);
+	});
+
+	test("slug mismatches redirect temporarily (the index may lag a rename)", () => {
+		["/clinic/old-name-42", "/clinic/glow-med-spa-42/"].forEach((p) =>
+			expect(seoIndex.decideClinicPage(p, index)).toEqual({
+				action: "redirect",
+				location: "/clinic/glow-med-spa-42",
+				permanent: false,
+			})
 		);
 	});
 
@@ -117,6 +148,19 @@ describe("decideClinicPage / decideAfterLookup", () => {
 
 	test("no id in the path is a 404", () => {
 		expect(seoIndex.decideClinicPage("/clinic/glow-med-spa", index)).toEqual({ action: "notFound" });
+	});
+
+	test("an id beyond SQL int range is a 404, not a lookup", () => {
+		["/clinic/2147483648", "/clinic/99999999999", "/clinic/junk-99999999999999999999"].forEach((p) => {
+			expect(seoIndex.clinicIdFromPath(p)).toBeNull();
+			expect(seoIndex.decideClinicPage(p, index)).toEqual({ action: "notFound" });
+		});
+		expect(seoIndex.clinicIdFromPath("/clinic/x-2147483647")).toBe(2147483647);
+	});
+
+	test("an empty index payload is not trusted", () => {
+		expect(seoIndex.isClinicIndexPayload({ clinics: {} })).toBe(false);
+		expect(seoIndex.isClinicIndexPayload({ clinics: index })).toBe(true);
 	});
 
 	test("no index or failed lookup is 'unavailable', never noindex", () => {
@@ -151,6 +195,12 @@ describe("handleSitemap", () => {
 		expect(clinicLocs).toEqual([`${SITE}/clinic/glow-med-spa-42`]);
 		expect(locs).toContain(`${SITE}/blog/hello`);
 		expect(result.body).toContain("<lastmod>2026-12-01T00:00:00.000Z</lastmod>");
+	});
+
+	test("empty clinic index -> 503, never a sitemap without clinics", async () => {
+		const result = await seoIndex.handleSitemap({ origin: ORIGIN, fetchImpl: fetchFor({ clinics: {} }) });
+		expect(result.status).toBe(503);
+		expect(result.body).not.toContain("<urlset");
 	});
 
 	test("clinic index unavailable -> 503, not a sitemap without clinics", async () => {
@@ -200,6 +250,41 @@ describe("middleware", () => {
 		const res = await run("/clinic/42");
 		expect(res.status).toBe(301);
 		expect(res.headers.get("location")).toBe(`${ORIGIN}/clinic/glow-med-spa-42`);
+	});
+
+	test("old slug gets an uncached 302, so a lagging index can't cause a cached loop", async () => {
+		global.fetch = routes({ "/api/clinic-index": () => jsonResponse(indexBody) });
+		const res = await run("/clinic/old-name-42?x=1");
+		expect(res.status).toBe(302);
+		expect(res.headers.get("location")).toBe(`${ORIGIN}/clinic/glow-med-spa-42?x=1`);
+		expect(res.headers.get("cache-control")).toBe("no-store");
+	});
+
+	test("a huge id is a 404 without any fetch but the 404 page", async () => {
+		global.fetch = fetchMock = routes({ "/404.html": () => new Response("<h1>custom 404</h1>", { status: 200 }) });
+		const res = await run("/clinic/99999999999");
+		expect(res.status).toBe(404);
+		expect(fetchMock.mock.calls.map((c) => new URL(String(c[0])).pathname)).toEqual(["/404.html"]);
+	});
+
+	test("a 400 from clinic-exists is a 404, not a 503", async () => {
+		global.fetch = routes({
+			"/api/clinic-index": () => jsonResponse(indexBody),
+			"/api/clinic-exists": () => jsonResponse({ error: "bad id" }, 400),
+			"/404.html": () => new Response("<h1>custom 404</h1>", { status: 200 }),
+		});
+		const res = await run("/clinic/thin-clinic-7");
+		expect(res.status).toBe(404);
+	});
+
+	test("an empty index is a 503 with no noindex, not noindex on every clinic", async () => {
+		global.fetch = routes({
+			"/api/clinic-index": () => jsonResponse({ clinics: {} }),
+			"/api/clinic-exists": () => jsonResponse({ clinicId: 42, exists: true }),
+		});
+		const res = await run("/clinic/glow-med-spa-42");
+		expect(res.status).toBe(503);
+		expect(res.headers.get("x-robots-tag")).toBeNull();
 	});
 
 	test("thin clinic continues to the page with X-Robots-Tag: noindex", async () => {
