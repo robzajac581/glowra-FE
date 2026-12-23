@@ -17,6 +17,30 @@ import { captureEvent } from "../../config/analytics";
 import { SITE_URL } from "../../config/site";
 import { clinicSeo, normalizeClinicFromApi, safeJson } from "../../seo/clinicSeo";
 import { clinicPath, parseClinicId } from "../../seo/clinicSlug";
+import { getStaticContent } from "../../prerender/staticContent";
+
+const CLINIC_NOT_FOUND = "Clinic not found.";
+
+// The prerendered clinic details, shown while the live data loads or if it
+// can't be loaded, so the page is never empty or just an error (GLO-136).
+const StaticClinic = ({ content, notice }) => (
+	<Layout>
+		<Helmet>
+			<title>{content.title}</title>
+			<meta name="description" content={content.description} />
+		</Helmet>
+		<section className="py-10">
+			<div className="container">
+				{notice && (
+					<p className="mb-6 text-sm text-gray-600" role="status">
+						{notice}
+					</p>
+				)}
+				<div className="static-clinic" dangerouslySetInnerHTML={{ __html: content.html }} />
+			</div>
+		</section>
+	</Layout>
+);
 
 const Clinic = () => {
 	// The route param is "{slug}-{id}" or a bare id (GLO-101). Only the id is
@@ -102,6 +126,13 @@ const Clinic = () => {
 					fetch(`${API_BASE_URL}/api/clinics/${clinicId}/photos`)
 				]);
 
+				// A definite "no such clinic" (e.g. deleted since the last build) is
+				// not an outage: don't keep showing its old prices (GLO-136).
+				if (clinicResponse.status === 404) {
+					setError(CLINIC_NOT_FOUND);
+					return;
+				}
+
 				// Check for response errors
 				if (!clinicResponse.ok || !providersResponse.ok || !proceduresResponse.ok) {
 					throw new Error('Failed to fetch clinic data');
@@ -142,10 +173,21 @@ const Clinic = () => {
 		if (clinicId) {
 			fetchClinicData();
 		} else {
-			setError('Clinic not found.');
+			setError(CLINIC_NOT_FOUND);
 			setLoading(false);
 		}
 	}, [clinicId]);
+
+	const staticContent =
+		loading || (error && error !== CLINIC_NOT_FOUND) ? getStaticContent(location.pathname) : null;
+	if (staticContent) {
+		return (
+			<StaticClinic
+				content={staticContent}
+				notice={error ? "Refresh the page to see photos and request a consultation." : null}
+			/>
+		);
+	}
 
 	if (loading) {
 		return (

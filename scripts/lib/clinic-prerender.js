@@ -91,7 +91,9 @@ const safeHttpUrl = (value) => {
 };
 
 const bodyHtml = (clinic) => {
-	const parts = [`<main><article>`, `<h1>${escapeHtml(clinic.clinicName)}</h1>`];
+	// data-prerendered-clinic: src/prerender/staticContent.js keeps only content
+	// with this marker, never the 404 page's (GLO-136).
+	const parts = [`<main data-prerendered-clinic="${clinic.clinicId}"><article>`,`<h1>${escapeHtml(clinic.clinicName)}</h1>`];
 
 	const address = fullAddress(clinic);
 	if (address) parts.push(`<p>${escapeHtml(address)}</p>`);
