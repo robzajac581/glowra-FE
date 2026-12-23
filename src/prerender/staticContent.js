@@ -21,13 +21,14 @@ const trimPath = (path) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
  * @param {string} pathname
  */
 export const captureStaticContent = (doc, pathname) => {
-	const root = doc.getElementById("root");
-	const html = root ? root.innerHTML.trim() : "";
+	// Only a prerendered clinic: the 404 page is also served with content in
+	// #root, on clinic URLs that don't exist.
+	const clinic = doc.querySelector("#root > [data-prerendered-clinic]");
 	const description = doc.querySelector('meta[name="description"]');
-	captured = html
+	captured = clinic
 		? {
 				path: trimPath(pathname),
-				html,
+				html: clinic.outerHTML,
 				title: doc.title,
 				description: description ? description.getAttribute("content") : "",
 		  }

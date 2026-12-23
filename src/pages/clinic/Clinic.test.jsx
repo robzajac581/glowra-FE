@@ -162,7 +162,7 @@ describe("no client-side noindex (GLO-135)", () => {
 // error message.
 describe("keeps the prerendered content (GLO-136)", () => {
 	const PATH = "/clinic/glow-med-spa-42";
-	const STATIC = "<main><h1>Glow Med Spa</h1><p>Static price list</p></main>";
+	const STATIC = "<main data-prerendered-clinic=\"42\"><h1>Glow Med Spa</h1><p>Static price list</p></main>";
 	const prerendered = (body, path = PATH) => {
 		const html =
 			`<html><head><title>Glow Med Spa static title</title>` +
@@ -213,6 +213,31 @@ describe("keeps the prerendered content (GLO-136)", () => {
 		const { getByRole, queryByText } = renderAt(PATH);
 		await waitFor(() => expect(getByRole("alert").textContent).toContain("Failed to load"));
 		expect(queryByText("Static price list")).toBeNull();
+	});
+
+	it("does not keep the 404 page's content (same body as scripts/write-404.js)", async () => {
+		prerendered('<main><h1>Page not found</h1><p><a href="/">Go to the Glowra home page</a></p></main>');
+		failApi();
+		const { getByRole, queryByRole, queryByText } = renderAt(PATH);
+		await waitFor(() => expect(getByRole("alert").textContent).toContain("Failed to load"));
+		expect(queryByText("Page not found")).toBeNull();
+		expect(queryByRole("status")).toBeNull();
+	});
+
+	it("says the clinic is not found when the API answers 404, instead of old prices", async () => {
+		prerendered(STATIC);
+		global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 404 }));
+		const { getByRole, queryByText } = renderAt(PATH);
+		await waitFor(() => expect(getByRole("alert").textContent).toContain("Clinic not found."));
+		expect(queryByText("Static price list")).toBeNull();
+	});
+
+	it("keeps it when the network request itself fails", async () => {
+		prerendered(STATIC);
+		global.fetch = jest.fn(() => Promise.reject(new TypeError("Failed to fetch")));
+		const { getByRole, getByText } = renderAt(PATH);
+		await waitFor(() => expect(getByRole("status")).toBeTruthy());
+		expect(getByText("Static price list")).toBeTruthy();
 	});
 
 	it("matches a trailing slash and ignores an empty page shell", async () => {

@@ -96,7 +96,7 @@ describe("clinic prerender", () => {
 		const html = fillTemplate(TEMPLATE, renderClinic(clinic(), SITE));
 		expect(html).not.toContain("<title>Default</title>");
 		expect(html).not.toContain('content="d"');
-		expect(html).toContain('<div id="root"><main>');
+		expect(html).toContain('<div id="root"><main data-prerendered-clinic="42">');
 		expect(() => fillTemplate("<html></html>", { head: "", body: "" })).toThrow();
 	});
 });

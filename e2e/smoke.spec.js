@@ -48,7 +48,7 @@ test("a prerendered clinic page keeps its content when the API fails", async ({ 
 		const response = await route.fetch();
 		const html = (await response.text())
 			.replace(/<title>[^<]*<\/title>/, "<title>Glow Med Spa static title</title>")
-			.replace('<div id="root"></div>', '<div id="root"><main><h1>Glow Med Spa</h1><p>Static price list</p></main></div>');
+			.replace('<div id="root"></div>', '<div id="root"><main data-prerendered-clinic="101"><h1>Glow Med Spa</h1><p>Static price list</p></main></div>');
 		await route.fulfill({ response, body: html });
 	});
 	await page.route("**/api/clinics/101**", (route) => route.fulfill({ status: 500, body: "{}" }));
