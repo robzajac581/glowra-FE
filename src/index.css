@@ -858,6 +858,32 @@
   }
 }
 
+/* Prerendered clinic details, shown until the live page loads (GLO-136) */
+.static-clinic h1 {
+  @apply text-2xl font-bold mb-2;
+}
+
+.static-clinic h2 {
+  @apply text-xl font-bold mt-8 mb-2;
+}
+
+.static-clinic h3 {
+  @apply font-bold mt-4 mb-1;
+}
+
+.static-clinic table {
+  @apply w-full text-left;
+}
+
+.static-clinic th,
+.static-clinic td {
+  @apply py-1 pr-4;
+}
+
+.static-clinic a {
+  @apply text-primary underline;
+}
+
 /* Slide up animation for mobile sticky consultation bar */
 @keyframes slideUp {
   from {

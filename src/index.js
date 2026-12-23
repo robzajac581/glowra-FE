@@ -5,11 +5,15 @@ import { PostHogProvider } from "@posthog/react";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App";
 import { initPostHog } from "./config/analytics";
+import { captureStaticContent } from "./prerender/staticContent";
 import "./assets/fonts/font.css";
 import "./index.css";
 import reportWebVitals from "./reportWebVitals";
 
 initPostHog();
+
+// Before createRoot, which discards the prerendered content (GLO-136).
+captureStaticContent(document, window.location.pathname);
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(

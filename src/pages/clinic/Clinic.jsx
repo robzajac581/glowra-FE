@@ -17,6 +17,28 @@ import { captureEvent } from "../../config/analytics";
 import { SITE_URL } from "../../config/site";
 import { clinicSeo, normalizeClinicFromApi, safeJson } from "../../seo/clinicSeo";
 import { clinicPath, parseClinicId } from "../../seo/clinicSlug";
+import { getStaticContent } from "../../prerender/staticContent";
+
+// The prerendered clinic details, shown while the live data loads or if it
+// can't be loaded, so the page is never empty or just an error (GLO-136).
+const StaticClinic = ({ content, notice }) => (
+	<Layout>
+		<Helmet>
+			<title>{content.title}</title>
+			<meta name="description" content={content.description} />
+		</Helmet>
+		<section className="py-10">
+			<div className="container">
+				{notice && (
+					<p className="mb-6 text-sm text-gray-600" role="status">
+						{notice}
+					</p>
+				)}
+				<div className="static-clinic" dangerouslySetInnerHTML={{ __html: content.html }} />
+			</div>
+		</section>
+	</Layout>
+);
 
 const Clinic = () => {
 	// The route param is "{slug}-{id}" or a bare id (GLO-101). Only the id is
@@ -146,6 +168,16 @@ const Clinic = () => {
 			setLoading(false);
 		}
 	}, [clinicId]);
+
+	const staticContent = loading || error ? getStaticContent(location.pathname) : null;
+	if (staticContent) {
+		return (
+			<StaticClinic
+				content={staticContent}
+				notice={error ? "Refresh the page to see photos and request a consultation." : null}
+			/>
+		);
+	}
 
 	if (loading) {
 		return (

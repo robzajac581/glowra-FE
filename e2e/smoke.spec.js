@@ -40,6 +40,26 @@ test("a search result opens the clinic page", async ({ page }) => {
 	await expect(page.getByText("Botox").first()).toBeVisible();
 });
 
+// GLO-136: the e2e build has no prerendered clinics, so put one in the page
+// the way scripts/prerender-clinics.js does, then fail every clinic API call.
+test("a prerendered clinic page keeps its content when the API fails", async ({ page }) => {
+	const path = "/clinic/glow-med-spa-101";
+	await page.route(`**${path}`, async (route) => {
+		const response = await route.fetch();
+		const html = (await response.text())
+			.replace(/<title>[^<]*<\/title>/, "<title>Glow Med Spa static title</title>")
+			.replace('<div id="root"></div>', '<div id="root"><main><h1>Glow Med Spa</h1><p>Static price list</p></main></div>');
+		await route.fulfill({ response, body: html });
+	});
+	await page.route("**/api/clinics/101**", (route) => route.fulfill({ status: 500, body: "{}" }));
+
+	await page.goto(path);
+	await expect(page.getByText("Refresh the page to see photos")).toBeVisible();
+	await expect(page.getByText("Static price list")).toBeVisible();
+	await expect(page).toHaveTitle("Glow Med Spa static title");
+	await expect(page.getByText("Failed to load clinic data")).toHaveCount(0);
+});
+
 test("the consultation form posts the expected payload (mocked, never sent)", async ({ page }) => {
 	await page.goto("/clinic/glow-med-spa-101");
 

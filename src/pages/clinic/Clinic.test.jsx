@@ -3,6 +3,7 @@ import { render, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import Clinic from "./Clinic";
+import { captureStaticContent } from "../../prerender/staticContent";
 
 // Only the head is under test (GLO-99); stub the page body and analytics.
 jest.mock("../../config/analytics", () => ({ captureEvent: jest.fn() }));
@@ -153,5 +154,77 @@ describe("no client-side noindex (GLO-135)", () => {
 		renderAt("/clinic/glow-med-spa-42");
 		await waitFor(() => expect(document.body.textContent).toMatch(/Failed to load clinic data/));
 		expect(robots()).toBeNull();
+	});
+});
+
+// GLO-136: Google flagged sitemap pages as soft 404s. The server sends real
+// content; a slow or failed API call must not replace it with a spinner or an
+// error message.
+describe("keeps the prerendered content (GLO-136)", () => {
+	const PATH = "/clinic/glow-med-spa-42";
+	const STATIC = "<main><h1>Glow Med Spa</h1><p>Static price list</p></main>";
+	const prerendered = (body, path = PATH) => {
+		const html =
+			`<html><head><title>Glow Med Spa static title</title>` +
+			`<meta name="description" content="Static description"></head>` +
+			`<body><div id="root">${body}</div></body></html>`;
+		captureStaticContent(new DOMParser().parseFromString(html, "text/html"), path);
+	};
+	const failApi = () => {
+		global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 500 }));
+	};
+	beforeEach(() => {
+		document.title = "";
+	});
+	afterEach(() => prerendered(""));
+
+	it("shows it while the API has not answered", () => {
+		prerendered(STATIC);
+		global.fetch = jest.fn(() => new Promise(() => {}));
+		const { getByText } = renderAt(PATH);
+		expect(getByText("Static price list")).toBeTruthy();
+	});
+
+	it("still shows it, with its title and no error message, when the API fails", async () => {
+		prerendered(STATIC);
+		failApi();
+		const { getByText, getByRole, queryByRole } = renderAt(PATH);
+		await waitFor(() => expect(getByRole("status")).toBeTruthy());
+		expect(getByText("Static price list")).toBeTruthy();
+		expect(queryByRole("alert")).toBeNull();
+		expect(document.body.textContent).not.toMatch(/error|failed/i);
+		await waitFor(() => expect(document.title).toBe("Glow Med Spa static title"));
+		expect(document.head.querySelector('meta[name="description"]').getAttribute("content")).toBe(
+			"Static description"
+		);
+	});
+
+	it("is replaced by the live page once the API answers", async () => {
+		prerendered(STATIC);
+		const { queryByText } = renderAt(PATH);
+		expect(queryByText("Static price list")).toBeTruthy();
+		await waitFor(() => expect(queryByText("Static price list")).toBeNull());
+		await waitFor(() => expect(document.title).toMatch(/Prices for Botox/));
+	});
+
+	it("is never shown for a different clinic", async () => {
+		prerendered(STATIC, "/clinic/other-clinic-7");
+		failApi();
+		const { getByRole, queryByText } = renderAt(PATH);
+		await waitFor(() => expect(getByRole("alert").textContent).toContain("Failed to load"));
+		expect(queryByText("Static price list")).toBeNull();
+	});
+
+	it("matches a trailing slash and ignores an empty page shell", async () => {
+		prerendered(STATIC, `${PATH}/`);
+		global.fetch = jest.fn(() => new Promise(() => {}));
+		const first = renderAt(PATH);
+		expect(first.getByText("Static price list")).toBeTruthy();
+		first.unmount();
+
+		prerendered("  \n ");
+		failApi();
+		const second = renderAt(PATH);
+		await waitFor(() => expect(second.getByRole("alert")).toBeTruthy());
 	});
 });
