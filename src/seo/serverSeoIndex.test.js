@@ -25,8 +25,8 @@ const COMPLETE = {
 	updatedAt: "2026-12-01T00:00:00.000Z",
 	procedures: procedures(3),
 };
-// Passes the API's SQL bar but not the shared rule (0.0 rating).
-const THIN = { clinicId: 7, clinicName: "Thin Clinic", rating: 0, photoUrl: "x", procedures: procedures(3) };
+// Fails the shared rule (only 2 priced procedures).
+const THIN = { clinicId: 7, clinicName: "Thin Clinic", rating: 4.8, photoUrl: "x", procedures: procedures(2) };
 
 const jsonResponse = (body, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

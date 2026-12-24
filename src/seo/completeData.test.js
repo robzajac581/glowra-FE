@@ -10,7 +10,7 @@ const complete = (overrides = {}) => ({
 });
 
 describe("complete-data bar", () => {
-	it("accepts >=3 priced procedures + a photo + a rating", () => {
+	it("accepts >=3 priced procedures + a photo", () => {
 		expect(isCompleteDataClinic(complete())).toBe(true);
 		expect(isCompleteDataClinic(complete({ photoUrl: null, photoCount: 2 }))).toBe(true);
 	});
@@ -28,10 +28,10 @@ describe("complete-data bar", () => {
 		expect(isCompleteDataClinic(complete({ photoUrl: "  ", photoCount: 0 }))).toBe(false);
 	});
 
-	it("needs a Google rating", () => {
-		expect(isCompleteDataClinic(complete({ rating: null }))).toBe(false);
-		expect(isCompleteDataClinic(complete({ rating: 0 }))).toBe(false);
-		expect(isCompleteDataClinic(complete({ rating: "4.2" }))).toBe(true);
+	it("does not need a Google rating (GLO-146)", () => {
+		expect(isCompleteDataClinic(complete({ rating: null }))).toBe(true);
+		expect(isCompleteDataClinic(complete({ rating: 0 }))).toBe(true);
+		expect(isCompleteDataClinic(complete({ rating: undefined }))).toBe(true);
 	});
 
 	it("is false for nothing", () => {
