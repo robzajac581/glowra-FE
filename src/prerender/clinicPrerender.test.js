@@ -52,6 +52,22 @@ describe("clinic prerender", () => {
 		expect(body).toContain("<h3>Injectables</h3>");
 	});
 
+	it("labels promotional prices, and only those (GLO-141)", () => {
+		const row = (fields) =>
+			renderClinic(clinic({ procedures: [{ procedureName: "Botox", price: 12, priceUnit: "/unit", ...fields }] }), SITE)
+				.body.match(/<tr><td>Botox.*?<\/tr>/)[0];
+
+		expect(row({ isPromotional: true })).toMatch(
+			/<td>\$12\/unit\+ <span class="[^"]+" title="Promotional price: [^"]+">Promotional<\/span><\/td>/
+		);
+		// false: assessed as standard. Absent or null: not assessed.
+		for (const fields of [{ isPromotional: false }, {}, { isPromotional: null }]) {
+			expect(row(fields)).toBe("<tr><td>Botox</td><td>$12/unit+</td></tr>");
+		}
+		// No price to qualify.
+		expect(row({ isPromotional: true, price: 0 })).toBe("<tr><td>Botox</td><td>Price on request</td></tr>");
+	});
+
 	it("writes a canonical URL, description and JSON-LD that cannot break out of the script tag", () => {
 		const { head } = renderClinic(clinic({ clinicName: "</script><b>x" }), SITE);
 		expect(head).toContain('<link data-rh="true" rel="canonical" href="https://www.glowra.com/clinic/script-b-x-42"/>');

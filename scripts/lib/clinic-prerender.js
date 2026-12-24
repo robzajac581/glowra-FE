@@ -20,6 +20,13 @@ const escapeHtml = (value = "") =>
 // Title, description and JSON-LD are shared with the client page (GLO-99).
 const { clinicSeo, safeJson } = require("../../src/seo/clinicSeo");
 const { clinicPath } = require("../../src/seo/clinicSlug");
+// The "Promotional" rule, wording and styling are shared with the client page (GLO-141).
+const {
+	isPromotionalPrice,
+	PROMOTIONAL_BADGE_CLASS,
+	PROMOTIONAL_LABEL,
+	PROMOTIONAL_TITLE,
+} = require("../../src/utils/promotionalPrice");
 
 const isNonEmpty = (value) => typeof value === "string" && value.trim() !== "";
 
@@ -37,6 +44,12 @@ const formatPrice = (procedure) => {
 	const unit = isNonEmpty(procedure.priceUnit) ? procedure.priceUnit.trim() : "";
 	return `${base}${unit}+`;
 };
+
+// Like ProcedurePriceStack.jsx: no label without an actual price.
+const promotionalBadge = (procedure) =>
+	Number(procedure.price) && isPromotionalPrice(procedure.isPromotional)
+		? ` <span class="${escapeHtml(PROMOTIONAL_BADGE_CLASS)}" title="${escapeHtml(PROMOTIONAL_TITLE)}">${escapeHtml(PROMOTIONAL_LABEL)}</span>`
+		: "";
 
 const isValidClinic = (clinic) =>
 	Boolean(clinic) &&
@@ -117,7 +130,7 @@ const bodyHtml = (clinic) => {
 		);
 		for (const p of procedures) {
 			parts.push(
-				`<tr><td>${escapeHtml(p.procedureName.trim())}</td><td>${escapeHtml(formatPrice(p))}</td></tr>`
+				`<tr><td>${escapeHtml(p.procedureName.trim())}</td><td>${escapeHtml(formatPrice(p))}${promotionalBadge(p)}</td></tr>`
 			);
 		}
 		parts.push(`</tbody></table>`);

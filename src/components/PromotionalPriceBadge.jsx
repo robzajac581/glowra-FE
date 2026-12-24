@@ -1,5 +1,11 @@
 import React from "react";
 import { cn } from "../utils/cn";
+import {
+	isPromotionalPrice,
+	PROMOTIONAL_BADGE_CLASS,
+	PROMOTIONAL_LABEL,
+	PROMOTIONAL_TITLE,
+} from "../utils/promotionalPrice";
 
 /**
  * GLO-72 — marks a price the clinic's own page conditioned on something
@@ -26,25 +32,23 @@ import { cn } from "../utils/cn";
  * "Promotional", not "Deal" or "Save". The flag records that the price is
  * conditional, not that it is good value -- a package price can be higher than
  * the per-session rate. The label has to describe the condition, not sell it.
+ *
+ * The rule, wording and styling live in src/utils/promotionalPrice.js, which
+ * the prerendered clinic page also uses (GLO-141).
  */
 const PromotionalPriceBadge = ({ isPromotional, className }) => {
 	// Strict: absent / null / undefined / false all render nothing.
-	if (isPromotional !== true) return null;
+	if (!isPromotionalPrice(isPromotional)) return null;
 
 	return (
 		<span
-			className={cn(
-				"inline-flex items-center rounded-full border border-amber-300 bg-amber-50",
-				"px-1.5 py-[1px] text-[10px] font-medium leading-tight text-amber-800",
-				"whitespace-nowrap",
-				className
-			)}
+			className={cn(PROMOTIONAL_BADGE_CLASS, className)}
 			// Plain-language explanation of what the badge asserts. The
 			// per-row evidence quote is deliberately NOT surfaced here -- see
 			// the note in ProcedurePriceStack.
-			title="Promotional price: the clinic listed this as a conditional offer (for example new clients, a limited time, or a package) rather than its standard rate."
+			title={PROMOTIONAL_TITLE}
 		>
-			Promotional
+			{PROMOTIONAL_LABEL}
 		</span>
 	);
 };
