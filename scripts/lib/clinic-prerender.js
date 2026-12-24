@@ -20,6 +20,7 @@ const escapeHtml = (value = "") =>
 // Title, description and JSON-LD are shared with the client page (GLO-99).
 const { clinicSeo, safeJson } = require("../../src/seo/clinicSeo");
 const { clinicPath } = require("../../src/seo/clinicSlug");
+const { GOOGLE_RATING_LABEL, visibleGoogleRating } = require("../../src/seo/googleRating");
 // The "Promotional" rule, wording and styling are shared with the client page (GLO-141).
 const {
 	isPromotionalPrice,
@@ -111,9 +112,11 @@ const bodyHtml = (clinic) => {
 	const address = fullAddress(clinic);
 	if (address) parts.push(`<p>${escapeHtml(address)}</p>`);
 	if (isNonEmpty(clinic.category)) parts.push(`<p>${escapeHtml(clinic.category)}</p>`);
-	if (typeof clinic.rating === "number" && clinic.rating > 0) {
+	// Hidden under the review threshold, as in the React page (GLO-147)
+	const googleRating = visibleGoogleRating(clinic.rating, clinic.reviewCount);
+	if (googleRating !== null) {
 		parts.push(
-			`<p>Google rating ${escapeHtml(clinic.rating.toFixed(1))} (${escapeHtml(clinic.reviewCount || 0)} reviews)</p>`
+			`<p>${escapeHtml(googleRating.toFixed(1))} ${GOOGLE_RATING_LABEL} (${escapeHtml(clinic.reviewCount)} reviews)</p>`
 		);
 	}
 	if (isNonEmpty(clinic.phone)) parts.push(`<p>Phone: ${escapeHtml(clinic.phone)}</p>`);

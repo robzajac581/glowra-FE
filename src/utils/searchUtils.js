@@ -1,6 +1,7 @@
 // searchUtils.js
 import lunr from 'lunr';
 import { US_STATES, getStateAbbreviation } from './usStateUtils';
+import { visibleGoogleRating } from '../seo/googleRating';
 
 /**
  * Popular procedures dictionary - ranked by popularity within each category
@@ -1603,7 +1604,8 @@ export const calculateRelevanceScore = (clinic, searchQuery, searchResult = null
   score += procedureMatchScore * 5; // 0-50 points
   
   // 3. Rating Score (0-10 points, weight: 2x)
-  const rating = clinic.rating || 0;
+  // A rating hidden under the review threshold counts as none (GLO-147)
+  const rating = visibleGoogleRating(clinic.rating, clinic.reviewCount) || 0;
   score += rating * 2; // 0-10 points
   
   // 4. Review Count Score (0-5 points, weight: 0.1x)
@@ -1634,6 +1636,8 @@ export const calculateRelevanceScore = (clinic, searchQuery, searchResult = null
  * @param {Object} userLocation - User's location { lat, lng }
  * @returns {Array} Sorted clinics
  */
+const shownRating = (clinic) => visibleGoogleRating(clinic.rating, clinic.reviewCount) || 0;
+
 export const sortResults = (clinics, sortBy = 'relevance', searchQuery = '', searchResults = [], userLocation = null) => {
   if (!clinics || clinics.length === 0) {
     return [];
@@ -1645,8 +1649,9 @@ export const sortResults = (clinics, sortBy = 'relevance', searchQuery = '', sea
   switch (sortBy) {
     case 'rating':
       // Sort by average rating (highest first), then by review count as tiebreaker
+      // A rating hidden under the review threshold counts as none (GLO-147)
       return clinicsToSort.sort((a, b) => {
-        const ratingDiff = (b.rating || 0) - (a.rating || 0);
+        const ratingDiff = shownRating(b) - shownRating(a);
         if (ratingDiff !== 0) return ratingDiff;
         return (b.reviewCount || 0) - (a.reviewCount || 0);
       });
@@ -1656,7 +1661,7 @@ export const sortResults = (clinics, sortBy = 'relevance', searchQuery = '', sea
       return clinicsToSort.sort((a, b) => {
         const reviewDiff = (b.reviewCount || 0) - (a.reviewCount || 0);
         if (reviewDiff !== 0) return reviewDiff;
-        return (b.rating || 0) - (a.rating || 0);
+        return shownRating(b) - shownRating(a);
       });
       
     case 'relevance':

@@ -2,6 +2,7 @@
 import React, { useRef, useState, useMemo } from "react";
 import { procedure } from "../../../components/Icons";
 import { cn } from "../../../utils/cn";
+import { GOOGLE_RATING_LABEL, visibleGoogleRating } from "../../../seo/googleRating";
 import { formatClinicAddress } from "../../../utils/addressUtils";
 import { normalizeDoctorName } from "../../../utils/doctorNameUtils";
 
@@ -389,6 +390,9 @@ const ClinicBanner = ({ clinicInfo, providers, photos = [], requiresConsultReque
 };
 
 const Rating = React.memo(({ className, rating = 0, reviewCount = 0 }) => {
+	// Hidden under the review threshold; nothing renders in its place (GLO-147)
+	if (visibleGoogleRating(rating, reviewCount) === null) return null;
+
 	// Generate stars based on rating
 	const fullStars = Math.floor(rating);
 	const hasHalfStar = rating % 1 >= 0.5;
@@ -415,7 +419,9 @@ const Rating = React.memo(({ className, rating = 0, reviewCount = 0 }) => {
 					<span key={`empty-${i}`} className="opacity-30">{procedure.star}</span>
 				))}
 				
-				<span className="ml-1">({reviewCount.toLocaleString()} reviews)</span>
+				<span className="ml-1">
+					{GOOGLE_RATING_LABEL} ({reviewCount.toLocaleString()} reviews)
+				</span>
 			</div>
 		</>
 	);

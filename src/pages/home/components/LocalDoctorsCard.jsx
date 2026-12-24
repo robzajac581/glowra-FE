@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { icons } from "../../../components/Icons";
 import ClinicInitialAvatar from "../../../components/ClinicInitialAvatar";
 import { clinicPath } from "../../../seo/clinicSlug";
+import { GOOGLE_RATING_LABEL, visibleGoogleRating } from "../../../seo/googleRating";
 
 /**
  * LocalDoctorsCard Component
@@ -62,9 +63,12 @@ const LocalDoctorsCard = ({ clinic }) => {
 
 	const displayName = normalizeClinicName(clinicName);
 
+	// Google rating, or null when hidden (under the review threshold) (GLO-147)
+	const googleRating = visibleGoogleRating(rating, reviewCount);
+
 	// Render star rating
 	const renderStars = () => {
-		const fullStars = Math.floor(rating);
+		const fullStars = Math.floor(googleRating);
 		return [...Array(5)].map((_, i) => (
 			<span key={i} className={`inline-flex ${i < fullStars ? '' : 'opacity-30'}`}>
 				{icons.star}
@@ -110,13 +114,15 @@ const LocalDoctorsCard = ({ clinic }) => {
 				</div>
 			</div>
 			
-			<div className="client-card-rating !mt-4">
-				{rating.toFixed(2)}{" "}
-				<div className="flex items-center gap-[2px]">
-					{renderStars()}
-				</div>{" "}
-				({reviewCount?.toLocaleString() || 0} reviews)
-			</div>
+			{googleRating !== null && (
+				<div className="client-card-rating !mt-4">
+					{googleRating.toFixed(1)}{" "}
+					<div className="flex items-center gap-[2px]">
+						{renderStars()}
+					</div>{" "}
+					{GOOGLE_RATING_LABEL} ({Number(reviewCount).toLocaleString()} reviews)
+				</div>
+			)}
 			
 			{/* Review text with fixed height for alignment */}
 			<div className="flex-grow mb-4 min-h-[120px]">
