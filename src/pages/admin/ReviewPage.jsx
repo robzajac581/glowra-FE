@@ -584,6 +584,9 @@ const ReviewPage = () => {
         {
           method: 'POST',
           headers: {
+            // The route is public, but keeps newly fetched Google photos only
+            // from a signed-in admin (GLO-158).
+            ...getAuthHeaders(),
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(payload),
