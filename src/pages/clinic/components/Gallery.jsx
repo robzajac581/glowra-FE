@@ -15,6 +15,52 @@ const toTitleCase = (str) => {
 };
 
 /**
+ * One gallery photo. The photo API can refuse a photo (daily limit reached,
+ * outdated browser), so a failed load shows a placeholder, not a broken image.
+ */
+const GalleryPhoto = ({ photo, alt, eager }) => {
+	const [failed, setFailed] = useState(false);
+
+	if (failed) {
+		return (
+			<div
+				role="img"
+				aria-label={`${alt} (photo unavailable)`}
+				className="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center rounded-[10px]"
+			>
+				<svg
+					className="w-16 h-16 text-gray-400"
+					fill="none"
+					stroke="currentColor"
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+				>
+					<path
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						strokeWidth={1.5}
+						d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+					/>
+				</svg>
+			</div>
+		);
+	}
+
+	return (
+		<img
+			src={photo.urls?.medium || photo.url}
+			className="w-full h-full object-cover rounded-[10px]"
+			alt={alt}
+			width={photo.width}
+			height={photo.height}
+			loading={eager ? "eager" : "lazy"}
+			referrerPolicy="no-referrer"
+			onError={() => setFailed(true)}
+		/>
+	);
+};
+
+/**
  * Gallery Component
  * Displays clinic photos from Photos API
  * Returns null if no photos are available
@@ -61,14 +107,10 @@ const Gallery = ({ photos, clinicName }) => {
 						{displayPhotos.map((photo, index) => (
 							<SwiperSlide key={photo.photoId || index}>
 								<div className="relative rounded-[10px] overflow-hidden aspect-[4/3]">
-									<img
-										src={photo.urls?.medium || photo.url}
-										className="w-full h-full object-cover rounded-[10px]"
+									<GalleryPhoto
+										photo={photo}
 										alt={`${displayName || 'Clinic'} gallery ${index + 1}`}
-										width={photo.width}
-										height={photo.height}
-										loading={index < 2 ? "eager" : "lazy"}
-										referrerPolicy="no-referrer"
+										eager={index < 2}
 									/>
 								</div>
 							</SwiperSlide>
