@@ -85,7 +85,7 @@ const run = async () => {
 			continue;
 		}
 		// The API applies the bar in SQL; re-check it with the same predicate
-		// the live sitemap uses (e.g. a 0.0 rating). Skipped clinics stay
+		// the live sitemap uses. Skipped clinics stay
 		// client-rendered; middleware.js serves them with noindex (GLO-135).
 		if (!isCompleteDataClinic(clinic)) {
 			thin += 1;

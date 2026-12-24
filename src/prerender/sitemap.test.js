@@ -38,12 +38,16 @@ describe("sitemap", () => {
 		const clinics = [
 			clinic({ clinicId: 1, clinicName: "Two Prices", procedures: clinic().procedures.slice(0, 2) }),
 			clinic({ clinicId: 2, clinicName: "No Photo", photoUrl: null }),
-			clinic({ clinicId: 3, clinicName: "No Rating", rating: null }),
 			clinic({ clinicId: "4", clinicName: "Bad Id" }),
 			clinic({ clinicId: 5, clinicName: "Complete" }),
 		];
 		const locs = buildSitemapEntries({ siteUrl: SITE, clinics }).map((e) => e.loc);
 		expect(locs.filter((l) => l.includes("/clinic/"))).toEqual(["https://www.glowra.com/clinic/complete-5"]);
+	});
+
+	it("lists a clinic that has no Google rating (GLO-146)", () => {
+		const entries = buildSitemapEntries({ siteUrl: SITE, clinics: [clinic({ rating: null })] });
+		expect(entries.map((e) => e.loc)).toContain("https://www.glowra.com/clinic/glow-and-co-med-spa-42");
 	});
 
 	it("omits lastmod for a clinic without a valid updatedAt and dedupes URLs", () => {
