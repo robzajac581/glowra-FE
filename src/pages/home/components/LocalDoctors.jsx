@@ -4,6 +4,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import useScreen from "../../../hooks/useScreen";
 import LocalDoctorsCard from "./LocalDoctorsCard";
 import API_BASE_URL from "../../../config/api";
+import { visibleGoogleRating } from "../../../seo/googleRating";
 
 // Default location: Chicago, IL
 const DEFAULT_LOCATION = {
@@ -135,9 +136,12 @@ const LocalDoctors = () => {
 											nearbyStates.includes(c.state) && 
 											!existingIds.has(c.clinicId))
 										.sort((a, b) => {
-											// Sort by rating, then review count
-											if (b.rating !== a.rating) return b.rating - a.rating;
-											return b.reviewCount - a.reviewCount;
+											// Sort by shown Google rating (hidden counts as none), then review count
+											const ratingDiff =
+												(visibleGoogleRating(b.rating, b.reviewCount) || 0) -
+												(visibleGoogleRating(a.rating, a.reviewCount) || 0);
+											if (ratingDiff !== 0) return ratingDiff;
+											return (b.reviewCount || 0) - (a.reviewCount || 0);
 										})
 										.slice(0, 3 - openClinics.length);
 									

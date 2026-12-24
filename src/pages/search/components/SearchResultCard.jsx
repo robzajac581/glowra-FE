@@ -6,6 +6,7 @@ import { formatClinicLocationDisplay } from "../../../utils/addressUtils";
 import { formatClinicPriceEstimate } from "../../../utils/clinicPriceDisplay";
 import { formatProcedureDisplayName } from "../../../utils/procedureDisplayName";
 import { clinicPath } from "../../../seo/clinicSlug";
+import { GOOGLE_RATING_LABEL, visibleGoogleRating } from "../../../seo/googleRating";
 
 /**
  * Clinic Card component for search results
@@ -37,8 +38,8 @@ const SearchResultCard = ({ clinic, searchQuery }) => {
 	// Base clinic URL
 	const clinicUrl = clinicPath(clinic.clinicId, clinic.clinicName);
 	
-	// Check if clinic has valid rating
-	const hasRating = clinic.rating && clinic.rating > 0;
+	// Google rating, or null when hidden (under the review threshold) (GLO-147)
+	const googleRating = visibleGoogleRating(clinic.rating, clinic.reviewCount);
 	
 	// Check if we have gallery photos to use as fallback
 	const hasGalleryPhotos = clinic.galleryPhotos && clinic.galleryPhotos.length > 0;
@@ -135,35 +136,29 @@ const SearchResultCard = ({ clinic, searchQuery }) => {
 						</div>
 					)}
 					
-					{/* Right: Rating and Reviews */}
-					<div className="flex flex-col items-end gap-1 ml-auto">
-						{hasRating ? (
-							<>
-								{/* Rating Badge */}
-								<Link 
-									to={`${clinicUrl}#reviews`}
-									onClick={(e) => e.stopPropagation()}
-									className="bg-white/95 backdrop-blur-sm text-gray-900 text-xs py-1.5 px-3 rounded-full font-bold shadow-md flex items-center gap-1 hover:bg-white transition-colors cursor-pointer"
-								>
-									<span>{clinic.rating.toFixed(1)}</span>
-									{procedure.star}
-								</Link>
-								{/* Reviews Count Badge */}
-								<Link 
-									to={`${clinicUrl}#reviews`}
-									onClick={(e) => e.stopPropagation()}
-									className="bg-white/95 backdrop-blur-sm text-gray-700 text-xs py-1 px-3 rounded-full font-medium shadow-md flex items-center gap-1 hover:bg-white transition-colors cursor-pointer"
-								>
-									{procedure.reviews}
-									<span>{clinic.reviewCount} Reviews</span>
-								</Link>
-							</>
-						) : (
-							<div className="bg-white/95 backdrop-blur-sm text-gray-600 text-xs py-1.5 px-3 rounded-full font-medium shadow-md">
-								No reviews yet
-							</div>
-						)}
-					</div>
+					{/* Right: Google rating, only when shown (GLO-147). No placeholder otherwise. */}
+					{googleRating !== null && (
+						<div className="flex flex-col items-end gap-1 ml-auto">
+							<Link
+								to={`${clinicUrl}#reviews`}
+								onClick={(e) => e.stopPropagation()}
+								aria-label={`${googleRating.toFixed(1)} ${GOOGLE_RATING_LABEL} (${Number(clinic.reviewCount).toLocaleString()} reviews)`}
+								className="bg-white/95 backdrop-blur-sm text-gray-900 text-xs py-1.5 px-3 rounded-full font-bold shadow-md flex items-center gap-1 hover:bg-white transition-colors cursor-pointer"
+							>
+								<span>{googleRating.toFixed(1)}</span>
+								{procedure.star}
+								<span className="font-medium text-gray-700">{GOOGLE_RATING_LABEL}</span>
+							</Link>
+							<Link
+								to={`${clinicUrl}#reviews`}
+								onClick={(e) => e.stopPropagation()}
+								className="bg-white/95 backdrop-blur-sm text-gray-700 text-xs py-1 px-3 rounded-full font-medium shadow-md flex items-center gap-1 hover:bg-white transition-colors cursor-pointer"
+							>
+								{procedure.reviews}
+								<span>{Number(clinic.reviewCount).toLocaleString()} reviews</span>
+							</Link>
+						</div>
+					)}
 				</div>
 			</div>
 

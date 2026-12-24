@@ -29,6 +29,7 @@
  */
 
 const { clinicPath } = require("./clinicSlug");
+const { visibleGoogleRating } = require("./googleRating");
 
 const isNonEmpty = (value) => typeof value === "string" && value.trim() !== "";
 
@@ -92,10 +93,10 @@ const clinicDescription = (clinic) => {
 	const where = place(clinic);
 	const procedures = namedProcedures(clinic);
 	const names = procedures.slice(0, 3).map((p) => p.procedureName.trim());
+	// Hidden under the review threshold, as on the page (GLO-147)
+	const shown = visibleGoogleRating(clinic.rating, clinic.reviewCount);
 	const rating =
-		isFiniteNumber(clinic.rating) && clinic.rating > 0
-			? ` Rated ${clinic.rating.toFixed(1)} on Google from ${clinic.reviewCount || 0} reviews.`
-			: "";
+		shown !== null ? ` Rated ${shown.toFixed(1)} on Google from ${clinic.reviewCount} reviews.` : "";
 	return (
 		`Compare prices for ${procedures.length} procedures at ${name}` +
 		(where ? ` in ${where}` : "") +
