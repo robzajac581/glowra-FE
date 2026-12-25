@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Next, Prev } from "../../../components/Slidericons";
+import { photoCredit } from "../../../utils/photoCredit";
 
 /**
  * Convert clinic name to title case (first letter of each word capitalized)
@@ -17,9 +18,12 @@ const toTitleCase = (str) => {
 /**
  * One gallery photo. The photo API can refuse a photo (daily limit reached,
  * outdated browser), so a failed load shows a placeholder, not a broken image.
+ * A photo from the clinic's own website links back to it (GLO-158). The link is
+ * nofollow: it is a source credit added automatically, not an endorsement.
  */
 const GalleryPhoto = ({ photo, alt, eager }) => {
 	const [failed, setFailed] = useState(false);
+	const credit = photoCredit(photo);
 
 	if (failed) {
 		return (
@@ -47,16 +51,28 @@ const GalleryPhoto = ({ photo, alt, eager }) => {
 	}
 
 	return (
-		<img
-			src={photo.urls?.medium || photo.url}
-			className="w-full h-full object-cover rounded-[10px]"
-			alt={alt}
-			width={photo.width}
-			height={photo.height}
-			loading={eager ? "eager" : "lazy"}
-			referrerPolicy="no-referrer"
-			onError={() => setFailed(true)}
-		/>
+		<>
+			<img
+				src={photo.urls?.medium || photo.url}
+				className="w-full h-full object-cover rounded-[10px]"
+				alt={alt}
+				width={photo.width}
+				height={photo.height}
+				loading={eager ? "eager" : "lazy"}
+				referrerPolicy="no-referrer"
+				onError={() => setFailed(true)}
+			/>
+			{credit && (
+				<a
+					href={credit.href}
+					target="_blank"
+					rel="noopener noreferrer nofollow"
+					className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded px-2 py-1 text-xs text-white bg-black/60 hover:bg-black/80 hover:underline"
+				>
+					{credit.text}
+				</a>
+			)}
+		</>
 	);
 };
 
