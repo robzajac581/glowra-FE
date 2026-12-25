@@ -21,7 +21,7 @@ const toTitleCase = (str) => {
  * A photo from the clinic's own website links back to it (GLO-158). The link is
  * nofollow: it is a source credit added automatically, not an endorsement.
  */
-const GalleryPhoto = ({ photo, alt, eager }) => {
+const GalleryPhoto = ({ photo, alt, eager, onCreditFocus }) => {
 	const [failed, setFailed] = useState(false);
 	const credit = photoCredit(photo);
 
@@ -67,6 +67,7 @@ const GalleryPhoto = ({ photo, alt, eager }) => {
 					href={credit.href}
 					target="_blank"
 					rel="noopener noreferrer nofollow"
+					onFocus={onCreditFocus}
 					className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded px-2 py-1 text-xs text-white bg-black/60 hover:bg-black/80 hover:underline"
 				>
 					{credit.text}
@@ -87,6 +88,17 @@ const Gallery = ({ photos, clinicName }) => {
 	const slidePrev = () => swiper.slidePrev();
 	const slideNext = () => swiper.slideNext();
 
+	// Tabbing to a credit slides its photo into view. A click or tap also
+	// focuses the link, but must not move it from under the pointer.
+	const showFocusedSlide = (event, index) => {
+		if (event.currentTarget.matches(":focus-visible")) swiper?.slideTo(index);
+	};
+	// The browser scrolls the wrapper to reach an off-screen focused link, after
+	// the focus event. Only Swiper may move the slides, so put it back.
+	const undoNativeScroll = (event) => {
+		event.currentTarget.scrollLeft = 0;
+	};
+
 	// Normalize clinic name to title case
 	const displayName = toTitleCase(clinicName);
 
@@ -99,7 +111,7 @@ const Gallery = ({ photos, clinicName }) => {
 
 	return (
 		<div>
-			<div className="slider--wrapper">
+			<div className="slider--wrapper" onScroll={undoNativeScroll}>
 				<div className="px-3 md:px-0 relative">
 					<Swiper
 						onSwiper={setSwiper}
@@ -127,6 +139,7 @@ const Gallery = ({ photos, clinicName }) => {
 										photo={photo}
 										alt={`${displayName || 'Clinic'} gallery ${index + 1}`}
 										eager={index < 2}
+										onCreditFocus={(event) => showFocusedSlide(event, index)}
 									/>
 								</div>
 							</SwiperSlide>

@@ -71,6 +71,46 @@ test("the clinic gallery credits a photo from the clinic's website", async ({ pa
 	await expect(clinicSite).toHaveURL("https://glow-med-spa.example/about");
 });
 
+for (const [size, viewport] of [
+	["desktop", { width: 1280, height: 800 }],
+	["mobile", { width: 375, height: 812 }],
+]) {
+	test(`tabbing to an off-screen photo credit slides the gallery to it (${size})`, async ({ page }) => {
+		await page.setViewportSize(viewport);
+		const [googlePhoto] = PHOTOS_101.photos;
+		const photos = [1, 2, 3, 4, 5, 6].map((n) => ({
+			...googlePhoto,
+			photoId: 700 + n,
+			attribution: `Credit ${n}`,
+			attributionUrl: n === 1 || n === 5 ? `https://glow-med-spa.example/${n}` : null,
+		}));
+		await page.route("**/api/clinics/101/photos", (route) =>
+			route.fulfill({
+				headers: { "Access-Control-Allow-Origin": "*" },
+				json: { ...PHOTOS_101, count: photos.length, photos },
+			})
+		);
+		await page.goto("/clinic/glow-med-spa-101");
+
+		const first = page.getByRole("link", { name: "Credit 1" });
+		const fifth = page.getByRole("link", { name: "Credit 5" });
+		const expectShown = async (credit) => {
+			await expect(credit).toBeFocused();
+			await expect(credit).toBeInViewport({ ratio: 0.99 });
+			// The browser must not scroll the wrapper: that moves the arrows too.
+			await expect.poll(() => page.locator(".slider--wrapper").evaluate((el) => el.scrollLeft)).toBe(0);
+			await expect(page.getByRole("button", { name: "Next image" })).toBeInViewport({ ratio: 0.99 });
+		};
+
+		await first.focus();
+		await expect(fifth).not.toBeInViewport();
+		await page.keyboard.press("Tab");
+		await expectShown(fifth);
+		await page.keyboard.press("Shift+Tab");
+		await expectShown(first);
+	});
+}
+
 // GLO-136: the e2e build has no prerendered clinics, so put one in the page
 // the way scripts/prerender-clinics.js does, then fail every clinic API call.
 test("a prerendered clinic page keeps its content when the API fails", async ({ page }) => {
