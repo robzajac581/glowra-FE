@@ -61,6 +61,36 @@ const Footer = () => {
 						</div> */}
 					</div>
 				</div>
+				{/* Credit for the open map data some clinic listings start from.
+				    Foursquare's notice asks for its attribution, license and
+				    notice to be passed on, and for changes to be stated. */}
+				<p className="footer-data-credit">
+					Some clinic information is based on data from{" "}
+					<a
+						href="https://docs.overturemaps.org/attribution/"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Overture Maps Foundation
+					</a>{" "}
+					and{" "}
+					<a
+						href="https://opensource.foursquare.com/places-notice-txt/"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Foursquare
+					</a>
+					, modified by Glowra. Foursquare data © Foursquare Labs, Inc., licensed under{" "}
+					<a
+						href="https://www.apache.org/licenses/LICENSE-2.0"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Apache 2.0
+					</a>
+					.
+				</p>
 			</div>
 		</footer>
 	);
