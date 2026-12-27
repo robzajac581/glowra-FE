@@ -292,6 +292,12 @@
 	.footer-page-links {
 		@apply flex justify-between items-start gap-[77px] text-[15px] font-extrabold;
 	}
+	.footer-data-credit {
+		@apply mt-8 md:mt-12 text-xs leading-relaxed text-[#666666];
+	}
+	.footer-data-credit a {
+		@apply underline hover:text-primary;
+	}
 	.header-search {
 		@apply ml-auto hidden lg:flex items-center gap-8;
 	}
