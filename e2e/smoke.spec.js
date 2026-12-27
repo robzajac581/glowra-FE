@@ -131,6 +131,33 @@ test("a prerendered clinic page keeps its content when the API fails", async ({ 
 	await expect(page.getByText("Failed to load clinic data")).toHaveCount(0);
 });
 
+// The bar is fixed to the bottom of the screen, so the page needs room below
+// the footer or its last lines can never be scrolled into view.
+test("the mobile estimate bar does not cover the end of the footer", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto("/clinic/glow-med-spa-101");
+
+	const credit = page.locator(".footer-data-credit");
+	const bar = page.getByTestId("mobile-estimate-bar");
+	const gapAboveBar = async () => {
+		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+		const [creditBox, barBox] = [await credit.boundingBox(), await bar.boundingBox()];
+		return barBox.y - (creditBox.y + creditBox.height);
+	};
+
+	// The bar grows with each procedure, so check it at its shortest and tallest.
+	for (const name of ["Botox", "Lip Filler", "HydraFacial"]) {
+		await page.getByRole("row").filter({ hasText: name }).first().getByRole("button", { name: /add/i }).click();
+		await expect(bar.getByText(name)).toBeVisible();
+		await expect.poll(gapAboveBar).toBeGreaterThanOrEqual(0);
+	}
+
+	// Widening to the desktop layout hides the bar and gives the space back.
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(bar).toHaveCount(0);
+	expect(await page.evaluate(() => document.body.style.paddingBottom)).toBe("");
+});
+
 test("the consultation form posts the expected payload (mocked, never sent)", async ({ page }) => {
 	await page.goto("/clinic/glow-med-spa-101");
 
