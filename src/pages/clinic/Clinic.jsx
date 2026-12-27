@@ -11,7 +11,6 @@ import Location from "./components/Location";
 import ReviewsForCosmetics from "./components/ReviewsForCosmetics";
 import WorkingHours from "./components/WorkingHours";
 import { useClinicData } from "../../hooks/useClinicData";
-import useScreen from "../../hooks/useScreen";
 import API_BASE_URL from "../../config/api";
 import { captureEvent } from "../../config/analytics";
 import { SITE_URL } from "../../config/site";
@@ -79,9 +78,6 @@ const Clinic = () => {
 		if (!canonicalPath.startsWith("/clinic/") || location.pathname === canonicalPath) return;
 		navigate(`${canonicalPath}${location.search}${location.hash}`, { replace: true });
 	}, [clinicInfo, clinicId, location.pathname, location.search, location.hash, navigate]);
-
-	const screenWidth = useScreen();
-	const isMobileBreakpoint = screenWidth < 1024; // lg breakpoint in Tailwind is 1024px
 
 	// Function to scroll to reviews section
 	const scrollToReviewsSection = () => {
@@ -234,14 +230,7 @@ const Clinic = () => {
 					<script type="application/ld+json">{safeJson(seo.schema)}</script>
 				</Helmet>
 			)}
-			<section 
-				className="py-10"
-				style={{
-					paddingBottom: isMobileBreakpoint && selectedData.length > 0 
-						? 'calc(2.5rem + 120px + env(safe-area-inset-bottom))' 
-						: undefined
-				}}
-			>
+			<section className="py-10">
 				<div className="container">
 					<div className="flex flex-wrap gap-10">
 						<div className="w-full lg:w-1/2 flex-grow">

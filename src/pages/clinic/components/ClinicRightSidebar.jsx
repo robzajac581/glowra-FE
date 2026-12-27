@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import ConsultationRequestModal from "../../../components/ConsultationRequestModal";
 import ConsultationRequestForm from "../../../components/ConsultationRequestForm";
 import useScreen from "../../../hooks/useScreen";
@@ -22,6 +22,27 @@ const ClinicRightSidebar = ({ selectedData, clinicInfo, clinicId, procedures }) 
   const hasMoreProcedures = selectedData.length > maxProceduresToShow;
   const remainingCount = selectedData.length - maxProceduresToShow;
 
+  // The bar is fixed over the page, so leave room for it below the footer.
+  // Its height changes with the number of procedures, so measure it.
+  const barRef = useRef(null);
+  const showBar = isMobile && hasSelectedProcedures;
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!showBar || !bar) return undefined;
+
+    const reserveSpace = () => {
+      document.body.style.paddingBottom = `${bar.offsetHeight}px`;
+    };
+    reserveSpace();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserveSpace);
+    observer?.observe(bar);
+
+    return () => {
+      observer?.disconnect();
+      document.body.style.paddingBottom = "";
+    };
+  }, [showBar]);
+
   return (
     <>
       {/* Desktop Sidebar - Inline Form */}
@@ -35,8 +56,10 @@ const ClinicRightSidebar = ({ selectedData, clinicInfo, clinicId, procedures }) 
       </div>
 
       {/* Mobile Sticky Bottom Bar - Only shows when procedures are selected */}
-      {isMobile && hasSelectedProcedures && (
+      {showBar && (
         <div 
+          ref={barRef}
+          data-testid="mobile-estimate-bar"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1),0_-2px_4px_-1px_rgba(0,0,0,0.06)]"
           style={{
             paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
